@@ -65,7 +65,9 @@ await key('ArrowRight'); await key('Space'); await key('r');
 await key('Space'); await key('r', 800);
 await page.screenshot({ path: `${out}/play-stuck-nudge.png` });
 
-// A locked street explains itself instead of doing nothing.
+// A locked street explains itself instead of doing nothing. Fresh progress first, so
+// street 4 is still locked.
+await page.evaluate(() => localStorage.clear());
 await open('streets');
 await page.mouse.click(68, 310);
 await page.waitForTimeout(600);
