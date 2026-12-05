@@ -12,8 +12,8 @@ class LevelsTest {
     private val a = Levels.all.associate { it.number to Analyzer.analyze(it.puzzle) }
 
     @Test
-    fun twentyLevelsAllSolvable() {
-        assertEquals((1..20).toList(), Levels.all.map { it.number })
+    fun seventyLevelsAllSolvable() {
+        assertEquals((1..70).toList(), Levels.all.map { it.number })
         a.forEach { (n, x) -> assertTrue(x.solvable, "level $n") }
     }
 
@@ -53,12 +53,12 @@ class LevelsTest {
 
     @Test
     fun alleysSolveByDeduction() {
-        for (n in 8..10) assertEquals(1.0, a.getValue(n).deductionShare, "level $n")
+        for (n in listOf(8, 9, 10, 21, 22)) assertEquals(1.0, a.getValue(n).deductionShare, "level $n")
     }
 
     @Test
     fun disguisedSetbacks() {
-        for (n in listOf(12, 13, 14, 15, 17, 18, 19, 20)) {
+        for (n in listOf(12, 13, 14, 15, 17, 18, 19, 20) + (22..25) + (27..70)) {
             assertTrue(a.getValue(n).relightForced, "level $n relight")
             assertTrue(a.getValue(n).greedyFails, "level $n greedy")
         }
@@ -67,19 +67,48 @@ class LevelsTest {
 
     @Test
     fun specialTilesAreNeeded() {
-        for (n in listOf(14, 18, 20)) {
-            val l = Levels.all[n - 1]
-            val b = l.puzzle.board
-            val special = b.tiles.indexOfFirst { it.kind != TileKind.NORMAL }
-            assertTrue(special >= 0)
-            assertTrue((a.getValue(n).shortestSolution shr special) and 1L == 1L, "level $n must use its special lantern")
+        for (n in listOf(14, 18, 20) + (31..50) + listOf(64, 67, 69, 70)) {
+            val b = Levels.all[n - 1].puzzle.board
+            val special = b.tiles.indices.filter { b.tiles[it].kind != TileKind.NORMAL }
+            assertTrue(special.isNotEmpty(), "level $n has no special lantern")
+            for (i in special) {
+                assertTrue((a.getValue(n).shortestSolution shr i) and 1L == 1L, "level $n must use every special lantern")
+            }
         }
+    }
+
+    @Test
+    fun harbourAndBeforeDawnAreOrdinaryStreets() {
+        for (n in (21..30) + (61..70)) {
+            if (n !in listOf(64, 67, 69, 70)) assertTrue(!Levels.all[n - 1].puzzle.board.hasSpecialTiles, "level $n")
+        }
+        val (s0, s1) = a.getValue(26).litByShade
+        assertTrue(s0 == 0 || s1 == 0)
+    }
+
+    @Test
+    fun canalStreetsHaveLongerAnswersToAvoid() {
+        for (n in 51..60) {
+            assertTrue(a.getValue(n).kernel > 0, "level $n")
+            assertTrue(a.getValue(n).solutionLengths.size >= 2, "level $n")
+        }
+        assertEquals(listOf(5, 7), a.getValue(52).solutionLengths)
+        assertEquals(listOf(6, 9), a.getValue(54).solutionLengths)
+        assertEquals(10, a.getValue(60).shortest)
+    }
+
+    @Test
+    fun lastStreetIsTheLongest() {
+        assertEquals(16, a.getValue(70).shortest)
+        a.forEach { (n, x) -> if (n != 70) assertTrue(x.shortest < 16, "level $n") }
+        assertTrue(a.getValue(70).shortest <= Analyzer.MAX_ORDER_TAPS)
     }
 
     @Test
     fun mirrorAndCornerLevels() {
         assertTrue(Levels.all[16].rows.all { it == it.reversed() })
         assertTrue(Levels.all[17].rows == Levels.all[17].rows.reversed())
+        for (n in listOf(29, 62, 68)) assertTrue(Levels.all[n - 1].rows.all { it == it.reversed() }, "level $n")
         val l19 = Levels.all[18].rows
         assertEquals("#oo", l19[0].take(3))
         assertEquals("ooo", l19[1].take(3))

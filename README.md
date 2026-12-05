@@ -10,7 +10,7 @@ tapped lantern itself never changes. Turn every light off.
 
 | Module | What it holds |
 |---|---|
-| `engine` | Pure Kotlin: board model, GF(2) solver, curation metrics (forced relight, greedy failure, tempting moves, deduction share), generator, the 20 levels. No Compose. |
+| `engine` | Pure Kotlin: board model, GF(2) solver, curation metrics (forced relight, greedy failure, tempting moves, deduction share), generator, the 70 levels. No Compose. |
 | `shared` | Compose UI and game state for all platforms, plus platform sound output. |
 | `androidApp`, `desktopApp`, `webApp`, `iosApp` | Thin launchers. |
 
@@ -32,9 +32,9 @@ settings script builds from a copy without them.
 
 `./gradlew :engine:jvmTest` checks the solver (for example, the kernel formula
 gcd(m+1, n+1) - 1 on rectangles) and locks in each level's design property:
-unique shortest answers, forced setbacks in L4-5 and L12-20, the one-shade split in L6,
-pure deduction in L8-10, the bridge and self-lighting lanterns being needed in L14, L18 and L20,
-and two answers of different lengths in L16.
+unique shortest answers, forced setbacks in L4-5, L12-20 and most of L22-70, the one-shade split in L6 and L26,
+pure deduction in L8-10 and L21-22, every bridge and self-lighting lantern being needed (L14, L18, L20, L31-50 and four late streets),
+two answers of different lengths in L16 and in every Canal street (L51-60).
 
 ## Design notes
 
