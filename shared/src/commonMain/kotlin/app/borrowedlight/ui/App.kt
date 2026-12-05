@@ -1,9 +1,9 @@
 package app.borrowedlight.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,24 +50,26 @@ fun App(startScreen: Screen = Screen.Home) {
     val colors = if (progress.highContrast) HighContrastStreet else NormalStreet
 
     BorrowedLightTheme(colors) {
-        Box(Modifier.fillMaxSize().background(colors.night).safeDrawingPadding()) {
-            when (val s = screen) {
-                Screen.Home -> HomeScreen(progress, navigate = { screen = it })
-                Screen.LevelSelect -> LevelSelectScreen(progress, onBack = { screen = Screen.Home }, onPlay = { screen = Screen.Play(it) })
-                is Screen.Play -> LevelScreen(
-                    level = s.level,
-                    progress = progress,
-                    onBack = { screen = Screen.LevelSelect },
-                    onNext = { screen = Screen.Play(it) },
-                )
-                Screen.Daily -> DailyScreen(progress, onBack = { screen = Screen.Home })
-                Screen.Workshop -> WorkshopScreen(
-                    state = workshop,
-                    onBack = { screen = Screen.Home },
-                    onPlay = { screen = Screen.PlayCustom(it) },
-                )
-                is Screen.PlayCustom -> CustomScreen(s.puzzle, progress, onBack = { screen = Screen.Workshop })
-                Screen.Settings -> SettingsScreen(progress, onBack = { screen = Screen.Home })
+        Surface(Modifier.fillMaxSize(), color = colors.night, contentColor = colors.text) {
+            Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                when (val s = screen) {
+                    Screen.Home -> HomeScreen(progress, navigate = { screen = it })
+                    Screen.LevelSelect -> LevelSelectScreen(progress, onBack = { screen = Screen.Home }, onPlay = { screen = Screen.Play(it) })
+                    is Screen.Play -> LevelScreen(
+                        level = s.level,
+                        progress = progress,
+                        onBack = { screen = Screen.LevelSelect },
+                        onNext = { screen = Screen.Play(it) },
+                    )
+                    Screen.Daily -> DailyScreen(progress, onBack = { screen = Screen.Home })
+                    Screen.Workshop -> WorkshopScreen(
+                        state = workshop,
+                        onBack = { screen = Screen.Home },
+                        onPlay = { screen = Screen.PlayCustom(it) },
+                    )
+                    is Screen.PlayCustom -> CustomScreen(s.puzzle, progress, onBack = { screen = Screen.Workshop })
+                    Screen.Settings -> SettingsScreen(progress, onBack = { screen = Screen.Home })
+                }
             }
         }
     }
