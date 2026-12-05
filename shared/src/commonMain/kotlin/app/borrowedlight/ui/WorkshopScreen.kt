@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -38,6 +39,7 @@ import app.borrowedlight.engine.Generator
 import app.borrowedlight.engine.Puzzle
 import app.borrowedlight.engine.parsePuzzle
 import app.borrowedlight.engine.parsePuzzleCode
+import app.borrowedlight.game.Progress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.random.Random
@@ -82,8 +84,9 @@ class WorkshopState {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WorkshopScreen(state: WorkshopState, onBack: () -> Unit, onPlay: (Puzzle) -> Unit) {
+fun WorkshopScreen(state: WorkshopState, progress: Progress, onBack: () -> Unit, onPlay: (Puzzle) -> Unit) {
     val street = LocalStreet.current
+    val feedback = rememberFeedback(progress)
     val puzzle = state.puzzle()
     var analysis by remember { mutableStateOf<Analysis?>(null) }
     var code by remember { mutableStateOf("") }
@@ -96,20 +99,28 @@ fun WorkshopScreen(state: WorkshopState, onBack: () -> Unit, onPlay: (Puzzle) ->
         TopBar("Workshop", onBack, "Home")
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)) {
             Text("Paint a street. The solver checks it as you go.", color = street.textDim)
-            Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Rows ${state.height}")
-                TextButton(onClick = { if (state.height > 1) state.resize(state.height - 1, state.width) }) { Text("−") }
-                TextButton(onClick = { if (state.height < 7 && (state.height + 1) * state.width <= 63) state.resize(state.height + 1, state.width) }) { Text("+") }
-                Text("Columns ${state.width}")
-                TextButton(onClick = { if (state.width > 1) state.resize(state.height, state.width - 1) }) { Text("−") }
-                TextButton(onClick = { if (state.width < 8 && state.height * (state.width + 1) <= 63) state.resize(state.height, state.width + 1) }) { Text("+") }
+            FlowRow(
+                Modifier.padding(vertical = Space.s),
+                horizontalArrangement = Arrangement.spacedBy(Space.l),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Stepper("Rows", state.height,
+                    canDown = state.height > 1,
+                    canUp = state.height < 7 && (state.height + 1) * state.width <= 63,
+                    onDown = { feedback.click(); state.resize(state.height - 1, state.width) },
+                    onUp = { feedback.click(); state.resize(state.height + 1, state.width) })
+                Stepper("Columns", state.width,
+                    canDown = state.width > 1,
+                    canUp = state.width < 8 && state.height * (state.width + 1) <= 63,
+                    onDown = { feedback.click(); state.resize(state.height, state.width - 1) },
+                    onUp = { feedback.click(); state.resize(state.height, state.width + 1) })
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PaintBrush.entries.forEach { b ->
                     FilterChip(selected = state.brush == b, onClick = { state.brush = b }, label = { Text(b.label) })
                 }
             }
-            WorkshopGrid(state, Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 420.dp).padding(vertical = 12.dp))
+            WorkshopGrid(state, { feedback.click() }, Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 420.dp).padding(vertical = 12.dp))
             Text(
                 verdict(puzzle, analysis),
                 fontWeight = FontWeight.SemiBold,
@@ -150,7 +161,22 @@ fun WorkshopScreen(state: WorkshopState, onBack: () -> Unit, onPlay: (Puzzle) ->
 }
 
 @Composable
-private fun WorkshopGrid(state: WorkshopState, modifier: Modifier) {
+private fun Stepper(name: String, value: Int, canDown: Boolean, canUp: Boolean, onDown: () -> Unit, onUp: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("$name $value", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        TextButton(
+            onClick = onDown, enabled = canDown,
+            modifier = Modifier.heightIn(min = Space.touch).semantics { contentDescription = "Fewer ${name.lowercase()}" },
+        ) { Text("−") }
+        TextButton(
+            onClick = onUp, enabled = canUp,
+            modifier = Modifier.heightIn(min = Space.touch).semantics { contentDescription = "More ${name.lowercase()}" },
+        ) { Text("+") }
+    }
+}
+
+@Composable
+private fun WorkshopGrid(state: WorkshopState, onPaint: () -> Unit, modifier: Modifier) {
     // Holes are shown as faded lanterns so they can be painted back in.
     var lit = 0L
     var holes = 0L
@@ -167,7 +193,7 @@ private fun WorkshopGrid(state: WorkshopState, modifier: Modifier) {
         board = display.board,
         look = BoardLook(lit = lit, hint = app.borrowedlight.game.HintView(0, "", dimmed = holes), reducedMotion = true),
         lastEvent = null,
-        onTap = { i -> state.paint(i / state.width, i % state.width) },
+        onTap = { i -> onPaint(); state.paint(i / state.width, i % state.width) },
         modifier = modifier,
         describe = { i ->
             val ch = kinds[i]

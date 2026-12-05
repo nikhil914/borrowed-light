@@ -2,18 +2,29 @@ package app.borrowedlight.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -30,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
@@ -38,13 +50,12 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import app.borrowedlight.audio.SoundDesign
-import app.borrowedlight.audio.SoundOut
 import app.borrowedlight.engine.TileKind
 import app.borrowedlight.game.GameSession
 import app.borrowedlight.game.Hints
@@ -52,8 +63,10 @@ import app.borrowedlight.game.Progress
 
 /**
  * The shared play screen: board, status line, hint ladder and controls.
- * [solvedPanel] is shown once the street is dark.
+ * [solvedPanel] slides up over the controls once the street is dark, so the board never moves.
+ * [guideFirstTaps] makes the next useful lantern pulse, to teach the first street by doing.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PlayArea(
     session: GameSession,
@@ -63,9 +76,13 @@ fun PlayArea(
     onBack: () -> Unit,
     backLabel: String,
     onSolved: () -> Unit,
+    onChanged: () -> Unit = {},
+    guideFirstTaps: Boolean = false,
     solvedPanel: @Composable () -> Unit,
 ) {
     val street = LocalStreet.current
+    val reduced = LocalReducedMotion.current
+    val feedback = rememberFeedback(progress)
     val board = session.board
     val focus = remember { FocusRequester() }
     var hover by remember(session) { mutableIntStateOf(-1) }
@@ -73,38 +90,61 @@ fun PlayArea(
     var announcement by remember(session) { mutableStateOf(statusLine(session)) }
     var confirmSpoiler by remember { mutableStateOf(false) }
     var showSplit by remember { mutableStateOf(progress.alwaysShowSplit) }
+    var rejectTile by remember(session) { mutableIntStateOf(-1) }
+    var rejectSeq by remember(session) { mutableIntStateOf(0) }
+    // Two failed attempts (a reset, or wandering far past the shortest answer) offer a hint.
+    var failedAttempts by remember(session) { mutableIntStateOf(0) }
+    var overshootCounted by remember(session) { mutableStateOf(false) }
+    var nudgeDismissed by remember(session) { mutableStateOf(false) }
     val hintsAllowed = !session.litOnly
 
     LaunchedEffect(session) { focus.tryRequest() }
 
     fun doTap(i: Int) {
         val e = session.tap(i) ?: run {
-            if (session.litOnly && !session.solved) announcement = "Lend only what you have: tap a lit lantern."
+            if (session.litOnly && !session.solved) {
+                feedback.reject()
+                rejectTile = i
+                rejectSeq++
+                announcement = "Lend only what you have: tap a lit lantern."
+            }
             return
         }
-        if (progress.sound) SoundOut.play(SoundDesign.forTap(board, e))
+        feedback.tap(board, e)
         val changed = e.toggled.countOneBits()
         announcement = "Toggled $changed lantern${if (changed == 1) "" else "s"}. ${statusLine(session)}"
+        if (!overshootCounted && session.shortest > 0 && session.taps >= 2 * session.shortest + 2) {
+            overshootCounted = true
+            failedAttempts++
+        }
         if (session.solved) {
-            if (progress.sound) SoundOut.play(SoundDesign.forWin())
+            feedback.win()
             announcement = "Every light is out. The street sleeps."
             onSolved()
         }
+        onChanged()
     }
 
     fun undo() {
         val e = session.undo() ?: return
-        if (progress.sound) SoundOut.play(SoundDesign.forTap(board, e))
+        feedback.undo(board, e)
         announcement = "Undid a tap. ${statusLine(session)}"
+        onChanged()
     }
 
     fun reset() {
+        if (session.taps == 0) return
+        if (!session.solved) failedAttempts++
+        overshootCounted = false
         session.reset()
-        announcement = "Street reset. ${statusLine(session)}"
+        feedback.reset()
+        announcement = "Street restarted. ${statusLine(session)}"
+        onChanged()
     }
 
     fun nextHint() {
         if (!hintsAllowed || session.solved) return
+        feedback.click()
         if (session.hintTier + 1 == Hints.MAX_TIER) confirmSpoiler = true
         else if (session.hintTier < Hints.MAX_TIER) session.hintTier++
     }
@@ -121,108 +161,168 @@ fun PlayArea(
         }
     }
 
-    val hint = if (hintsAllowed && !session.solved) Hints.view(board, session.lit, session.hintTier) else null
+    // The solver runs only when the lights or the hint tier change, not on every hover.
+    val hint = remember(session, session.lit, session.hintTier, session.solved) {
+        if (hintsAllowed && !session.solved) Hints.view(board, session.lit, session.hintTier) else null
+    }
+    val guide = remember(session, session.lit, guideFirstTaps) {
+        if (!guideFirstTaps || session.solved) 0L
+        else session.remainingSolutions()?.firstOrNull()?.takeLowestOneBit() ?: 0L
+    }
+    val showNudge = hintsAllowed && !session.solved && session.hintTier == 0 && failedAttempts >= 2 && !nudgeDismissed
 
-    Column(
-        Modifier.fillMaxSize()
-            .focusRequester(focus)
-            .focusable()
-            .onPreviewKeyEvent { ev ->
-                if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                when (ev.key) {
-                    Key.DirectionUp -> moveCursor(-1, 0)
-                    Key.DirectionDown -> moveCursor(1, 0)
-                    Key.DirectionLeft -> moveCursor(0, -1)
-                    Key.DirectionRight -> moveCursor(0, 1)
-                    Key.Spacebar, Key.Enter, Key.NumPadEnter -> if (cursor >= 0) doTap(cursor) else cursor = 0
-                    Key.U, Key.Z, Key.Backspace -> undo()
-                    Key.R -> reset()
-                    Key.H -> nextHint()
-                    Key.Escape -> onBack()
-                    else -> return@onPreviewKeyEvent false
-                }
-                true
-            },
-    ) {
-        TopBar(title, onBack, backLabel)
-        if (subtitle != null) {
-            Text(
-                subtitle, color = street.textDim, textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-            )
-        }
-        if (session.litOnly) {
-            Text(
-                "Lend only what you have: only lit lanterns can be tapped.", color = street.mark,
-                style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-            )
-        }
-        BoardView(
-            board = board,
-            look = BoardLook(
-                lit = session.lit,
-                marks = session.marks,
-                hint = hint,
-                showSplit = showSplit,
-                focus = if (cursor >= 0) cursor else hover,
-                keyboardCursor = cursor,
-                reducedMotion = progress.reducedMotion,
-                solved = session.solved,
-            ),
-            lastEvent = session.lastEvent,
-            onTap = { cursor = -1; doTap(it) },
-            onHover = { i, on -> if (on) hover = i else if (hover == i) hover = -1 },
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(16.dp),
-            describe = { i -> describeTile(session, i) },
-        )
-        Text(
-            announcement,
-            color = street.textDim,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-                .semantics { liveRegion = LiveRegionMode.Polite },
-        )
-        if (hint != null) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-            ) {
-                Column(Modifier.padding(12.dp)) {
-                    Text("Hint ${hint.tier}/${Hints.MAX_TIER}: ${Hints.tierNames[hint.tier]}", color = street.hint, fontWeight = FontWeight.SemiBold)
-                    Text(hint.message)
-                }
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        AnimatedVisibility(
-            visible = session.solved,
-            enter = fadeIn(if (progress.reducedMotion) tween(0) else tween(900, delayMillis = 300)),
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize()
+                .focusRequester(focus)
+                .focusable()
+                .onPreviewKeyEvent { ev ->
+                    if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    when (ev.key) {
+                        Key.DirectionUp -> moveCursor(-1, 0)
+                        Key.DirectionDown -> moveCursor(1, 0)
+                        Key.DirectionLeft -> moveCursor(0, -1)
+                        Key.DirectionRight -> moveCursor(0, 1)
+                        Key.Spacebar, Key.Enter, Key.NumPadEnter -> if (cursor >= 0) doTap(cursor) else cursor = 0
+                        Key.U, Key.Z, Key.Backspace -> undo()
+                        Key.R -> reset()
+                        Key.H -> nextHint()
+                        else -> return@onPreviewKeyEvent false
+                    }
+                    true
+                },
         ) {
-            Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("The street sleeps.", style = MaterialTheme.typography.titleLarge, color = street.lampLit)
-                    Spacer(Modifier.height(6.dp))
-                    solveSummary(session).forEach { Text(it, textAlign = TextAlign.Center) }
-                    Spacer(Modifier.height(10.dp))
-                    solvedPanel()
-                }
+            TopBar(title, onBack, backLabel)
+            if (subtitle != null) {
+                Text(
+                    subtitle, color = street.textDim, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Space.xl),
+                )
             }
-        }
-        if (!session.solved) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OutlinedButton(onClick = { undo() }, enabled = session.taps > 0) { Text("Undo") }
-                OutlinedButton(onClick = { reset() }, enabled = session.taps > 0) { Text("Reset") }
-                if (hintsAllowed) {
-                    OutlinedButton(onClick = { nextHint() }, enabled = session.hintTier < Hints.MAX_TIER) {
-                        Text(if (session.hintTier == 0) "Hint" else "Hint ${session.hintTier + 1}")
+            if (session.litOnly) {
+                Text(
+                    "Lend only what you have: only lit lanterns can be tapped.", color = street.mark,
+                    style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = Space.xs),
+                )
+            }
+            BoardView(
+                board = board,
+                look = BoardLook(
+                    lit = session.lit,
+                    marks = session.marks,
+                    hint = hint,
+                    showSplit = showSplit,
+                    focus = if (cursor >= 0) cursor else hover,
+                    keyboardCursor = cursor,
+                    reducedMotion = reduced,
+                    solved = session.solved,
+                    guide = guide,
+                    rejectTile = rejectTile,
+                    rejectSeq = rejectSeq,
+                ),
+                lastEvent = session.lastEvent,
+                onTap = { cursor = -1; doTap(it) },
+                onHover = { i, on -> if (on) hover = i else if (hover == i) hover = -1 },
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = Space.s, vertical = Space.l),
+                describe = { i -> describeTile(session, i) },
+            )
+            // Short and always one line, so it never pushes the board around. Screen readers
+            // hear the fuller announcement.
+            Text(
+                statusLine(session),
+                color = street.textDim,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Space.l)
+                    .semantics { contentDescription = announcement; liveRegion = LiveRegionMode.Polite },
+            )
+            val panelEnter = if (reduced) fadeIn(tween(0)) else expandVertically(tween(Motion.MEDIUM, easing = Motion.enter)) + fadeIn(tween(Motion.MEDIUM))
+            val panelExit = if (reduced) fadeOut(tween(0)) else shrinkVertically(tween(Motion.SHORT, easing = Motion.exit)) + fadeOut(tween(Motion.SHORT))
+            // Keeps the last hint on screen while its card animates away.
+            var shownHint by remember(session) { mutableStateOf(hint) }
+            if (hint != null) shownHint = hint
+            AnimatedVisibility(visible = hint != null, enter = panelEnter, exit = panelExit) {
+                val h = shownHint ?: return@AnimatedVisibility
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = street.surfaceRaised, contentColor = street.text),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.s),
+                ) {
+                    Column(Modifier.padding(Space.m)) {
+                        Text("Hint ${h.tier} of ${Hints.MAX_TIER}: ${Hints.tierNames[h.tier]}", color = street.hint, style = MaterialTheme.typography.titleSmall)
+                        Text(h.message)
                     }
                 }
-                FilterChip(selected = showSplit, onClick = { showSplit = !showSplit }, label = { Text("Shades") })
+            }
+            AnimatedVisibility(visible = showNudge, enter = panelEnter, exit = panelExit) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = street.surfaceRaised, contentColor = street.text),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.s),
+                ) {
+                    Column(Modifier.padding(Space.m)) {
+                        Text("Stuck?", color = street.hint, style = MaterialTheme.typography.titleSmall)
+                        Text("A hint shows where to look without giving the answer away.")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = { nudgeDismissed = true }) { Text("Not now") }
+                            TextButton(onClick = { nextHint() }) { Text("Show a hint") }
+                        }
+                    }
+                }
+            }
+            // The controls keep their place after the solve (hidden under the panel), so the
+            // board does not jump.
+            FlowRow(
+                Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s)
+                    .alpha(if (session.solved) 0f else 1f),
+                horizontalArrangement = Arrangement.spacedBy(Space.s, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(Space.s),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                val live = !session.solved
+                val h = Modifier.heightIn(min = Space.touch)
+                OutlinedButton(onClick = { undo() }, enabled = live && session.taps > 0, modifier = h) { Text("Undo") }
+                OutlinedButton(onClick = { reset() }, enabled = live && session.taps > 0, modifier = h) { Text("Restart") }
+                if (hintsAllowed) {
+                    val hintLabel = if (session.hintTier == 0) "Hint" else "Hint ${session.hintTier + 1}"
+                    val canHint = live && session.hintTier < Hints.MAX_TIER
+                    if (showNudge) {
+                        Button(onClick = { nextHint() }, enabled = canHint, modifier = h) { Text(hintLabel) }
+                    } else {
+                        OutlinedButton(onClick = { nextHint() }, enabled = canHint, modifier = h) { Text(hintLabel) }
+                    }
+                }
+                FilterChip(
+                    selected = showSplit, enabled = live,
+                    onClick = { showSplit = !showSplit; feedback.toggle(showSplit) },
+                    label = { Text("Shades") }, modifier = h,
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = session.solved,
+            enter = if (reduced) fadeIn(tween(0)) else
+                slideInVertically(tween(Motion.LONG, delayMillis = 450, easing = Motion.enter)) { it / 3 } +
+                    fadeIn(tween(Motion.LONG, delayMillis = 450)),
+            exit = if (reduced) fadeOut(tween(0)) else fadeOut(tween(Motion.SHORT)),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = street.surfaceRaised, contentColor = street.text),
+                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+                modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp).padding(Space.l),
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(Space.l).verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text("The street sleeps.", style = MaterialTheme.typography.titleLarge, color = street.lampLit,
+                        modifier = Modifier.semantics { heading() })
+                    Spacer(Modifier.height(Space.s))
+                    solveSummary(session).forEach { Text(it, textAlign = TextAlign.Center) }
+                    Spacer(Modifier.height(Space.m))
+                    solvedPanel()
+                }
             }
         }
     }
@@ -274,7 +374,7 @@ fun solveSummary(s: GameSession): List<String> {
 
 @Composable
 fun SolvedButtons(content: @Composable () -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.widthIn(max = 480.dp)) { content() }
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.s), modifier = Modifier.widthIn(max = 480.dp)) { content() }
 }
 
 private fun FocusRequester.tryRequest() {

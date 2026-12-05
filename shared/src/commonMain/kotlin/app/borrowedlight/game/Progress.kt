@@ -18,6 +18,16 @@ class Progress(private val store: Store = openStore()) {
     var highContrast by pref("highContrast", false)
     var alwaysShowSplit by pref("alwaysShowSplit", false)
     var litOnly by pref("litOnly", false)
+    var haptics by pref("haptics", true)
+
+    /** "system", "dark" or "light". */
+    var themeMode by stringPref("themeMode", "system")
+
+    /** Extra text scale on top of the device's own: 100, 115 or 130 percent. */
+    var textScalePercent by intPref("textScale", 100)
+
+    /** The street the player last opened, so Continue returns to it. */
+    var lastLevel by intPref("lastLevel", 0)
 
     val allSolved: Boolean get() = solved.size >= Levels.all.size
 
@@ -27,8 +37,24 @@ class Progress(private val store: Store = openStore()) {
 
     fun nextLevel(): Int = Levels.all.firstOrNull { it.number !in solved && isUnlocked(it.number) }?.number ?: 1
 
+    /** Where Continue goes: the street left half-done, otherwise the next unsolved one. */
+    fun resumeLevel(): Int {
+        val last = lastLevel
+        return if (last in 1..Levels.all.size && last !in solved && inProgress(last).isNotEmpty()) last else nextLevel()
+    }
+
+    /** Taps made on an unsolved street, in order, so a half-done street survives a restart. */
+    fun inProgress(level: Int): List<Int> =
+        store.getString("taps_$level", "").split(',').mapNotNull { it.toIntOrNull() }
+
+    fun saveInProgress(level: Int, taps: List<Int>) {
+        store.putString("taps_$level", taps.joinToString(","))
+        lastLevel = level
+    }
+
     fun recordSolve(level: Int, taps: Int) {
         solved = solved + level
+        store.putString("taps_$level", "")
         store.putString(KEY_SOLVED, solved.sorted().joinToString(","))
         val b = best(level)
         if (b == null || taps < b) store.putInt("best_$level", taps)
@@ -46,6 +72,24 @@ class Progress(private val store: Store = openStore()) {
         operator fun setValue(thisRef: Any?, p: Any?, v: Boolean) {
             state.value = v
             store.putBoolean(key, v)
+        }
+    }
+
+    private fun stringPref(key: String, default: String) = object {
+        var state = mutableStateOf(store.getString(key, default))
+        operator fun getValue(thisRef: Any?, p: Any?): String = state.value
+        operator fun setValue(thisRef: Any?, p: Any?, v: String) {
+            state.value = v
+            store.putString(key, v)
+        }
+    }
+
+    private fun intPref(key: String, default: Int) = object {
+        var state = mutableStateOf(store.getIntOrNull(key) ?: default)
+        operator fun getValue(thisRef: Any?, p: Any?): Int = state.value
+        operator fun setValue(thisRef: Any?, p: Any?, v: Int) {
+            state.value = v
+            store.putInt(key, v)
         }
     }
 

@@ -17,18 +17,22 @@ expect object SoundOut {
 }
 
 /**
- * Sound design: the tapped lantern stays silent; each neighbour sings as the light
- * arrives, rising when it lights and falling when it goes dark. The street gets quieter
- * as it darkens, and resolves when every light is out.
+ * Sound design: the tapped lantern answers at once with a soft wooden knock (so every tap
+ * is heard within a frame), then each neighbour sings as the light arrives, rising when it
+ * lights and falling when it goes dark. The street gets quieter as it darkens, and
+ * resolves when every light is out.
  */
 object SoundDesign {
     private val scale = listOf(0, 2, 4, 7, 9, 12, 14, 16, 19, 21).map { 196.0 * 2.0.pow(it / 12.0) }
     const val TRAVEL_SECONDS = 0.16
 
+    /** The knock of a finger on a lantern: immediate, short and quiet. */
+    fun press(): List<Note> = listOf(Note(520.0, 340.0, 0.0, 0.07, 0.07))
+
     fun forTap(board: Board, e: TapEvent): List<Note> {
         val fractionLit = e.after.countOneBits().toDouble() / board.size
         val gain = 0.10 * (0.35 + 0.65 * fractionLit)
-        val notes = mutableListOf<Note>()
+        val notes = press().toMutableList()
         var k = 0
         for (j in 0 until board.size) {
             if ((e.toggled shr j) and 1L == 0L) continue
@@ -41,6 +45,18 @@ object SoundDesign {
         }
         return notes
     }
+
+    /** A tap that the rules refuse: two low, falling knocks. */
+    fun reject(): List<Note> = listOf(
+        Note(220.0, 180.0, 0.0, 0.08, 0.08),
+        Note(200.0, 160.0, 0.09, 0.1, 0.07),
+    )
+
+    /** The street rolls back to its first lights: a quick falling sweep. */
+    fun reset(): List<Note> = listOf(Note(660.0, 330.0, 0.0, 0.18, 0.06))
+
+    /** A soft click for buttons that move between screens or open help. */
+    fun click(): List<Note> = listOf(Note(880.0, 760.0, 0.0, 0.04, 0.035))
 
     fun forWin(): List<Note> =
         listOf(392.0, 329.63, 261.63, 196.0, 130.81).mapIndexed { i, f ->
