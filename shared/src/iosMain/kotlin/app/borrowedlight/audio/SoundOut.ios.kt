@@ -18,7 +18,7 @@ actual object SoundOut {
     @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
     actual fun play(notes: List<Note>) {
         if (notes.isEmpty()) return
-        runCatching {
+        try {
             if (!sessionReady) {
                 AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryAmbient, null)
                 sessionReady = true
@@ -30,6 +30,8 @@ actual object SoundOut {
             playing += player
             player.prepareToPlay()
             player.play()
+        } catch (_: Exception) {
+            // Sound is never essential.
         }
     }
 }
