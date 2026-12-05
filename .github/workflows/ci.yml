@@ -81,7 +81,7 @@ jobs:
           node screenshots.mjs http://localhost:8080/index.html "$GITHUB_WORKSPACE/shots"
       - name: Publish to the screenshots branch
         env:
-          SHOTS_BRANCH: ${{ github.event_name == 'pull_request' && format('ci-screenshots-pr-{0}', github.event.number) || 'ci-screenshots' }}
+          SHOTS_BRANCH: ${{ github.event_name == 'pull_request' && format('ci-screenshots-pr-{0}', github.event.number) || (github.ref == 'refs/heads/main' && 'ci-screenshots' || format('ci-screenshots-{0}', github.ref_name)) }}
         run: |
           cd shots
           git init -q -b "$SHOTS_BRANCH"
@@ -89,7 +89,8 @@ jobs:
           git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Screenshots for ${GITHUB_SHA::7}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$SHOTS_BRANCH"
       - name: Publish the web build to the ci-web branch
-        if: github.event_name != 'pull_request'
+        # Only main feeds the published web app; branch runs must not replace it.
+        if: github.ref == 'refs/heads/main'
         run: |
           cd site
           git init -q -b ci-web
