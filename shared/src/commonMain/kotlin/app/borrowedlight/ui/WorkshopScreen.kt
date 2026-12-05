@@ -53,7 +53,7 @@ class WorkshopState {
     val width get() = rows.first().length
 
     fun resize(h: Int, w: Int) {
-        rows = List(h) { r -> String(CharArray(w) { c -> rows.getOrNull(r)?.getOrNull(c) ?: 'o' }) }
+        rows = List(h) { r -> CharArray(w) { c -> rows.getOrNull(r)?.getOrNull(c) ?: 'o' }.concatToString() }
     }
 
     fun paint(r: Int, c: Int) {

@@ -75,7 +75,7 @@ fun PlayArea(
     var showSplit by remember { mutableStateOf(progress.alwaysShowSplit) }
     val hintsAllowed = !session.litOnly
 
-    LaunchedEffect(session) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(session) { focus.tryRequest() }
 
     fun doTap(i: Int) {
         val e = session.tap(i) ?: run {
@@ -275,4 +275,12 @@ fun solveSummary(s: GameSession): List<String> {
 @Composable
 fun SolvedButtons(content: @Composable () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.widthIn(max = 480.dp)) { content() }
+}
+
+private fun FocusRequester.tryRequest() {
+    try {
+        requestFocus()
+    } catch (_: IllegalStateException) {
+        // Not attached yet; keyboard focus is optional.
+    }
 }

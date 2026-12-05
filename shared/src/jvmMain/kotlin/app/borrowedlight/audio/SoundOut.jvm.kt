@@ -11,7 +11,7 @@ actual object SoundOut {
     actual fun play(notes: List<Note>) {
         if (notes.isEmpty()) return
         pool.execute {
-            runCatching {
+            try {
                 val bytes = PcmSynth.toPcm16(PcmSynth.render(notes, RATE))
                 val format = AudioFormat(RATE.toFloat(), 16, 1, true, false)
                 val line = AudioSystem.getSourceDataLine(format)
@@ -20,6 +20,8 @@ actual object SoundOut {
                 line.write(bytes, 0, bytes.size)
                 line.drain()
                 line.close()
+            } catch (_: Exception) {
+                // No audio device: stay silent.
             }
         }
     }
