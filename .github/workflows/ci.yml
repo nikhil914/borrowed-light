@@ -45,6 +45,39 @@ jobs:
           name: borrowed-light-web
           path: webApp/build/dist/wasmJs/productionExecutable/
 
+  screenshots:
+    name: Web screenshots
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v5
+        with:
+          name: borrowed-light-web
+          path: site
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Take screenshots
+        run: |
+          cd .github/scripts
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright@1
+          npx playwright install --with-deps chromium
+          (cd "$GITHUB_WORKSPACE/site" && python3 -m http.server 8080 > /dev/null 2>&1 &)
+          sleep 2
+          node screenshots.mjs http://localhost:8080/index.html "$GITHUB_WORKSPACE/shots"
+      - name: Publish to the ci-screenshots branch
+        run: |
+          cd shots
+          git init -q -b ci-screenshots
+          git add .
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Screenshots for ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-screenshots
+
   ios:
     name: iOS
     runs-on: macos-latest

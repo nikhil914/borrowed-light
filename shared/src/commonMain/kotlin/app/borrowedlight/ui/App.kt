@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import app.borrowedlight.engine.Puzzle
 import app.borrowedlight.game.Progress
+import app.borrowedlight.levels.Levels
 
 sealed interface Screen {
     data object Home : Screen
@@ -23,10 +24,27 @@ sealed interface Screen {
     data object Settings : Screen
 }
 
+/**
+ * Opens a screen from a short name such as "street-4", "streets", "daily", "workshop" or
+ * "settings". Used for deep links on the web.
+ */
+fun screenFromName(name: String?): Screen {
+    val n = name?.trim()?.lowercase().orEmpty()
+    return when {
+        n.startsWith("street-") -> n.removePrefix("street-").toIntOrNull()
+            ?.takeIf { it in 1..Levels.all.size }?.let { Screen.Play(it) } ?: Screen.Home
+        n == "streets" -> Screen.LevelSelect
+        n == "daily" -> Screen.Daily
+        n == "workshop" -> Screen.Workshop
+        n == "settings" -> Screen.Settings
+        else -> Screen.Home
+    }
+}
+
 @Composable
-fun App() {
+fun App(startScreen: Screen = Screen.Home) {
     val progress = remember { Progress() }
-    var screen by remember { mutableStateOf<Screen>(Screen.Home) }
+    var screen by remember { mutableStateOf(startScreen) }
     // The workshop keeps its draft while the player tries it out.
     val workshop = remember { WorkshopState() }
     val colors = if (progress.highContrast) HighContrastStreet else NormalStreet
