@@ -4,10 +4,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.borrowedlight.levels.Levels
+import com.russhwolf.settings.MapSettings
 import com.russhwolf.settings.Settings
 
 /** Saved progress and preferences. */
-class Progress(private val store: Settings = Settings()) {
+class Progress(private val store: Settings = openStore()) {
     var solved: Set<Int> by mutableStateOf(
         store.getString(KEY_SOLVED, "").split(',').mapNotNull { it.toIntOrNull() }.toSet()
     )
@@ -51,5 +52,18 @@ class Progress(private val store: Settings = Settings()) {
 
     private companion object {
         const val KEY_SOLVED = "solved"
+
+        /**
+         * Platform storage, or memory when it is unavailable (for example web storage
+         * blocked inside a sandboxed frame). Progress then lasts for the session only.
+         */
+        fun openStore(): Settings = try {
+            Settings().also {
+                it.putString("probe", "1")
+                it.remove("probe")
+            }
+        } catch (_: Throwable) {
+            MapSettings()
+        }
     }
 }
