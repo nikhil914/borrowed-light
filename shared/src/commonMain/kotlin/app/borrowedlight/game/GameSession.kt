@@ -79,6 +79,18 @@ class GameSession(val puzzle: Puzzle, val litOnly: Boolean = false) {
         lastEvent = null
     }
 
+    /** Taps in the order they were made, for saving a half-done street. */
+    val tapOrder: List<Int> get() = history.toList()
+
+    /** Replays saved taps without animation, so a half-done street resumes where it was left. */
+    fun restore(taps: List<Int>) {
+        for (i in taps) {
+            if (i !in effects.indices || solved) break
+            if (tap(i) == null) break
+        }
+        lastEvent = null
+    }
+
     /** Shortest click sets from the current position (tapping a marked tile undoes it). */
     fun remainingSolutions(): List<Long>? = Solver.minimalSolutions(effects, lit)
 }

@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -24,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.borrowedlight.engine.parsePuzzle
@@ -34,37 +35,50 @@ import app.borrowedlight.levels.Levels
 @Composable
 fun HomeScreen(progress: Progress, navigate: (Screen) -> Unit) {
     val street = LocalStreet.current
+    val feedback = rememberFeedback(progress)
     var showRules by remember { mutableStateOf(false) }
+    fun go(s: Screen) { feedback.click(); navigate(s) }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Space.xl),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         StaticBoard(parsePuzzle(listOf("o#o", "#o#", "o#o")), Modifier.widthIn(max = 140.dp))
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Space.l))
         Text(
             "Borrowed Light",
             style = MaterialTheme.typography.displaySmall,
-            fontWeight = FontWeight.Bold,
             color = street.lampLit,
+            textAlign = TextAlign.Center,
             modifier = Modifier.semantics { heading() },
         )
         Text("The switch never controls itself.", color = street.textDim, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(Space.xxl))
         val solved = progress.solved.size
-        val w = Modifier.widthIn(min = 240.dp)
-        Button(onClick = { navigate(Screen.Play(progress.nextLevel())) }, modifier = w) {
-            Text(if (solved == 0) "Start" else if (progress.allSolved) "Replay" else "Continue: street ${progress.nextLevel()}")
+        val resume = progress.resumeLevel()
+        val halfDone = progress.inProgress(resume).isNotEmpty()
+        val w = Modifier.widthIn(min = 240.dp).heightIn(min = Space.touch)
+        Button(onClick = { go(Screen.Play(resume)) }, modifier = w) {
+            Text(
+                when {
+                    solved == 0 && !halfDone -> "Play"
+                    progress.allSolved -> "Replay street $resume"
+                    else -> "Continue · street $resume"
+                },
+                style = MaterialTheme.typography.titleMedium,
+            )
         }
-        Spacer(Modifier.height(10.dp))
-        OutlinedButton(onClick = { navigate(Screen.LevelSelect) }, modifier = w) { Text("Streets ($solved/${Levels.all.size})") }
-        Spacer(Modifier.height(10.dp))
-        OutlinedButton(onClick = { navigate(Screen.Daily) }, modifier = w) { Text("Tonight's street") }
-        Spacer(Modifier.height(10.dp))
-        OutlinedButton(onClick = { navigate(Screen.Workshop) }, modifier = w) { Text("Workshop") }
-        Spacer(Modifier.height(10.dp))
-        TextButton(onClick = { showRules = true }) { Text("How to play") }
-        TextButton(onClick = { navigate(Screen.Settings) }) { Text("Settings") }
+        Spacer(Modifier.height(Space.m))
+        OutlinedButton(onClick = { go(Screen.LevelSelect) }, modifier = w) { Text("Streets · $solved of ${Levels.all.size}") }
+        Spacer(Modifier.height(Space.m))
+        OutlinedButton(onClick = { go(Screen.Daily) }, modifier = w) { Text("Tonight's street") }
+        Spacer(Modifier.height(Space.m))
+        OutlinedButton(onClick = { go(Screen.Workshop) }, modifier = w) { Text("Workshop") }
+        Spacer(Modifier.height(Space.l))
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            TextButton(onClick = { feedback.click(); showRules = true }, modifier = Modifier.heightIn(min = Space.touch)) { Text("How to play") }
+            TextButton(onClick = { go(Screen.Settings) }, modifier = Modifier.heightIn(min = Space.touch)) { Text("Settings") }
+        }
     }
     if (showRules) {
         AlertDialog(
@@ -72,15 +86,15 @@ fun HomeScreen(progress: Progress, navigate: (Screen) -> Unit) {
             confirmButton = { TextButton(onClick = { showRules = false }) { Text("Got it") } },
             title = { Text("How to play") },
             text = {
-                Text(
-                    "Tapping a lantern flips its neighbours above, below, left and right between lit and dark. " +
-                        "The tapped lantern itself never changes.\n\n" +
-                        "Put the whole street to sleep: turn every light off.\n\n" +
-                        "A small mark shows each lantern you have tapped. Tap it again to take the tap back. " +
-                        "The order of taps never matters.\n\n" +
-                        "Hover or move the keyboard cursor over a lantern to preview what it reaches. " +
-                        "Keys: arrows move, Space or Enter taps, U undoes, R resets, H opens a hint."
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                    Text("Turn every light off.", style = MaterialTheme.typography.titleSmall)
+                    Text("• A tap flips the lanterns next to it, never the one you tap.")
+                    Text("• Tap a marked lantern again to take the tap back. Order never matters.")
+                    Text(
+                        "Keys: arrows move · Space taps · U undo · R reset · H hint · Esc back",
+                        color = street.textDim, style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             },
         )
     }

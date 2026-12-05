@@ -5,7 +5,7 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 
 actual object SoundOut {
-    private const val RATE = 44100
+    private const val RATE = 22050
 
     actual fun play(notes: List<Note>) {
         if (notes.isEmpty()) return
