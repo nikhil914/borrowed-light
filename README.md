@@ -28,6 +28,11 @@ Without an Android SDK or Google Maven, add `-Pborrowedlight.android=false`. The
 Android-only lines in the build scripts are marked `//region android`, and the
 settings script builds from a copy without them.
 
+## Release
+
+See [docs/play-store-release.md](docs/play-store-release.md) for signing, the release workflow and the Play Console answers.
+Privacy policy: https://nikhil914.github.io/borrowed-light/privacy/
+
 ## Tests
 
 `./gradlew :engine:jvmTest` checks the solver (for example, the kernel formula

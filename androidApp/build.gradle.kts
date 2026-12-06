@@ -18,6 +18,14 @@ dependencies {
 
 }
 
+// Release signing comes from the environment (CI secrets) or from ~/.gradle/gradle.properties.
+// Without it, bundleRelease still builds, unsigned, so CI can check the R8 build on pull requests.
+fun releaseSetting(name: String): String? =
+    System.getenv("BORROWED_LIGHT_${name.uppercase()}")
+        ?: providers.gradleProperty("borrowedlight.$name").orNull
+
+val keystorePath = releaseSetting("keystore")
+
 android {
     namespace = "app.borrowedlight"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
@@ -26,8 +34,19 @@ android {
         applicationId = "app.borrowedlight"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
+        // Bump both for every Play upload. Play rejects a versionCode it has already seen.
         versionCode = 1
-        versionName = "1.0"
+        versionName = "1.0.0"
+    }
+    signingConfigs {
+        if (keystorePath != null) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = releaseSetting("keystore_password")
+                keyAlias = releaseSetting("key_alias")
+                keyPassword = releaseSetting("key_password")
+            }
+        }
     }
     packaging {
         resources {
@@ -36,7 +55,10 @@ android {
     }
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
     compileOptions {
