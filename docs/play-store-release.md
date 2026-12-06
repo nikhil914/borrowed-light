@@ -48,9 +48,11 @@ and run `./gradlew :androidApp:bundleRelease`.
 
 1. Bump `versionCode` (by one) and `versionName` in `androidApp/build.gradle.kts`.
 2. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (500 characters max).
-3. Merge to `main`, then tag: `git tag v1.0.0 && git push origin v1.0.0`. The tag must match `versionName`.
-4. The **Android release** workflow builds the signed `.aab`. Download it from the run's artifacts.
-5. Upload it in Play Console.
+3. Merge to `main`, then tag it: either `git tag v1.0.0 && git push origin v1.0.0`, or on GitHub open
+   Releases > Draft a new release, type `v1.0.0` as a new tag on `main`, and publish. The tag must match `versionName`.
+4. The **Android release** workflow builds the signed `.aab` and attaches it, with the R8 mapping, to the
+   GitHub release for that tag.
+5. Download `borrowed-light-v1.0.0.aab` from the release and upload it in Play Console.
 
 Pull requests that touch the Android build also run this workflow, unsigned, to catch R8 problems early.
 
