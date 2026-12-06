@@ -28,10 +28,10 @@ Add four repository secrets (Settings > Secrets and variables > Actions):
 
 | Secret | Value |
 |---|---|
-| `UPLOAD_KEYSTORE_BASE64` | `base64 -w0 upload.jks` (macOS: `base64 -i upload.jks`) |
-| `UPLOAD_KEYSTORE_PASSWORD` | keystore password |
-| `UPLOAD_KEY_ALIAS` | key alias, e.g. `upload` |
-| `UPLOAD_KEY_PASSWORD` | key password |
+| `RELEASE_KEYSTORE_BASE64` | `base64 -w0 upload.jks` (macOS: `base64 -i upload.jks`) |
+| `RELEASE_KEYSTORE_PASSWORD` | keystore password |
+| `RELEASE_KEY_ALIAS` | key alias, e.g. `upload` |
+| `RELEASE_KEY_PASSWORD` | key password |
 
 To sign locally instead, put the same values in `~/.gradle/gradle.properties`:
 
