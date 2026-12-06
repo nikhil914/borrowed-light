@@ -34,20 +34,20 @@ jobs:
       - name: Restore the upload keystore
         # Pull requests from forks get no secrets; they build an unsigned bundle.
         env:
-          KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
             echo "BORROWED_LIGHT_KEYSTORE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
           elif [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
-            echo "::error::UPLOAD_KEYSTORE_BASE64 is not set; a release bundle must be signed"; exit 1
+            echo "::error::RELEASE_KEYSTORE_BASE64 is not set; a release bundle must be signed"; exit 1
           fi
 
       - name: Build the release bundle
         env:
-          BORROWED_LIGHT_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
-          BORROWED_LIGHT_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
-          BORROWED_LIGHT_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+          BORROWED_LIGHT_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          BORROWED_LIGHT_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          BORROWED_LIGHT_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: ./gradlew :androidApp:bundleRelease --stacktrace
 
       - name: Upload the bundle and R8 mapping
