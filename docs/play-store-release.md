@@ -55,7 +55,7 @@ and run `./gradlew :androidApp:bundleRelease`.
 4. Promote the release from internal testing to other tracks in Play Console when ready.
 
 The Play upload signs in with Workload Identity Federation (no key file): provider
-`projects/874414672628/locations/global/workloadIdentityPools/github/providers/last-footstep`, service
+`projects/874414672628/locations/global/workloadIdentityPools/github/providers/borrowed-light`, service
 account `play-upload@micromind-516917.iam.gserviceaccount.com`. The service account needs release access to the
 app in Play Console (Users and permissions), and the provider must accept tokens from this repository.
 If the upload fails, nothing is tagged, so re-running the workflow retries it.

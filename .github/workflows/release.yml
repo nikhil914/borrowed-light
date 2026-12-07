@@ -93,7 +93,7 @@ jobs:
         id: gcp
         uses: google-github-actions/auth@v3
         with:
-          workload_identity_provider: projects/874414672628/locations/global/workloadIdentityPools/github/providers/last-footstep
+          workload_identity_provider: projects/874414672628/locations/global/workloadIdentityPools/github/providers/borrowed-light
           service_account: play-upload@micromind-516917.iam.gserviceaccount.com
 
       - name: Prepare Play release notes
