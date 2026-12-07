@@ -1,0 +1,1 @@
+Releases now reach internal testing straight from the build.
