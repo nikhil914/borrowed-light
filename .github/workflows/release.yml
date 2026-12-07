@@ -18,6 +18,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: write
+      id-token: write
     steps:
       - uses: actions/checkout@v7
 
@@ -86,6 +87,38 @@ jobs:
             androidApp/build/outputs/bundle/release/*.aab
             androidApp/build/outputs/mapping/release/mapping.txt
           retention-days: 30
+
+      - name: Authenticate to Google Cloud
+        if: steps.version.outputs.release == 'true'
+        id: gcp
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/874414672628/locations/global/workloadIdentityPools/github/providers/last-footstep
+          service_account: play-upload@micromind-516917.iam.gserviceaccount.com
+
+      - name: Prepare Play release notes
+        if: steps.version.outputs.release == 'true'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          CODE: ${{ steps.version.outputs.code }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/whatsnew"
+          notes="fastlane/metadata/android/en-US/changelogs/$CODE.txt"
+          if [ -f "$notes" ]; then cp "$notes" "$RUNNER_TEMP/whatsnew/whatsnew-en-US"
+          else echo "Release $TAG" > "$RUNNER_TEMP/whatsnew/whatsnew-en-US"; fi
+
+      # Runs before the GitHub release so a failed upload leaves no tag and a re-run retries it.
+      - name: Upload to Play internal testing
+        if: steps.version.outputs.release == 'true'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJson: ${{ steps.gcp.outputs.credentials_file_path }}
+          packageName: app.borrowedlight
+          releaseFiles: androidApp/build/outputs/bundle/release/androidApp-release.aab
+          releaseName: ${{ steps.version.outputs.tag }}
+          track: internal
+          status: completed
+          whatsNewDirectory: ${{ runner.temp }}/whatsnew
 
       - name: Tag and publish the GitHub release
         if: steps.version.outputs.release == 'true'
