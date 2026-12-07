@@ -46,19 +46,44 @@ and run `./gradlew :androidApp:bundleRelease`.
 
 ## Building a release
 
-1. Bump `versionCode` (by one) and `versionName` in `androidApp/build.gradle.kts`.
+1. Bump `versionCode` (by one) and `versionName` in `androidApp/build.gradle.kts`. Every Play upload needs a
+   new `versionCode`; Play rejects a code it has seen before, even on the internal track.
 2. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (500 characters max).
 3. Merge to `main`. The **Android release** workflow sees a `versionName` with no tag yet, builds the signed
-   `.aab`, uploads it to the Play **internal testing** track (release notes from the changelog), then creates
-   the tag `v<versionName>` and a GitHub release with the bundle and R8 mapping attached.
+   `.aab`, creates the tag `v<versionName>` and a GitHub release with the bundle and R8 mapping attached, then
+   uploads the bundle to the Play **internal testing** track (release notes from the changelog).
    Merges that don't bump the version skip the build.
 4. Promote the release from internal testing to other tracks in Play Console when ready.
 
-The Play upload signs in with Workload Identity Federation (no key file): provider
-`projects/874414672628/locations/global/workloadIdentityPools/github/providers/borrowed-light`, service
-account `play-upload@micromind-516917.iam.gserviceaccount.com`. The service account needs release access to the
-app in Play Console (Users and permissions), and the provider must accept tokens from this repository.
-If the upload fails, nothing is tagged, so re-running the workflow retries it.
+To upload again without a new GitHub release (for example after a failed upload), run the workflow from
+Actions > Android release > Run workflow with **Upload the signed bundle to the Play internal testing track**
+ticked. The bundle must still carry a `versionCode` Play hasn't seen.
+
+Commits that only change workflows or docs should include `[skip ci]` in the message to save Actions minutes.
+
+Pushing a `v*` tag by hand also works; it must match `versionName`.
+
+## Play upload setup
+
+The upload signs in with Workload Identity Federation, so no JSON key is stored. It uses the shared Google
+Cloud setup: project `micromind-516917` (number `874414672628`), pool `github`, service account
+`play-upload@micromind-516917.iam.gserviceaccount.com`, and a provider for this repository named `borrowed-light`.
+
+Repository variables (Settings > Secrets and variables > Actions > Variables):
+
+| Variable | Value |
+|---|---|
+| `GCP_WORKLOAD_IDENTITY_PROVIDER` | `projects/874414672628/locations/global/workloadIdentityPools/github/providers/borrowed-light` |
+| `PLAY_SERVICE_ACCOUNT` | `play-upload@micromind-516917.iam.gserviceaccount.com` |
+| `PLAY_RELEASE_STATUS` | optional; `draft` until the app has been rolled out on any track, otherwise leave unset (`completed`) |
+
+If either of the first two is empty, the workflow skips the Play upload.
+
+Also needed:
+
+- Play Console > Users and permissions > the service account > App permissions: Borrowed Light, with
+  "Release apps to testing tracks".
+- One bundle uploaded by hand in Play Console first, signed with the same upload key as the `RELEASE_*` secrets.
 
 Pushing a `v*` tag by hand also works; it must match `versionName`.
 
