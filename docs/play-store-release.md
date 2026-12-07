@@ -49,9 +49,16 @@ and run `./gradlew :androidApp:bundleRelease`.
 1. Bump `versionCode` (by one) and `versionName` in `androidApp/build.gradle.kts`.
 2. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (500 characters max).
 3. Merge to `main`. The **Android release** workflow sees a `versionName` with no tag yet, builds the signed
-   `.aab`, creates the tag `v<versionName>` and a GitHub release with the bundle and R8 mapping attached.
+   `.aab`, uploads it to the Play **internal testing** track (release notes from the changelog), then creates
+   the tag `v<versionName>` and a GitHub release with the bundle and R8 mapping attached.
    Merges that don't bump the version skip the build.
-4. Download `borrowed-light-v<versionName>.aab` from the release and upload it in Play Console.
+4. Promote the release from internal testing to other tracks in Play Console when ready.
+
+The Play upload signs in with Workload Identity Federation (no key file): provider
+`projects/874414672628/locations/global/workloadIdentityPools/github/providers/borrowed-light`, service
+account `play-upload@micromind-516917.iam.gserviceaccount.com`. The service account needs release access to the
+app in Play Console (Users and permissions), and the provider must accept tokens from this repository.
+If the upload fails, nothing is tagged, so re-running the workflow retries it.
 
 Pushing a `v*` tag by hand also works; it must match `versionName`.
 
