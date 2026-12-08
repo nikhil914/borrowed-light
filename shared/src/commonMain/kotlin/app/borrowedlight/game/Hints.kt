@@ -4,12 +4,11 @@ import app.borrowedlight.engine.Board
 import app.borrowedlight.engine.Solver
 
 /**
- * The hint ladder reveals structure before answers, computed live from the current
- * position so it follows the player when they wander off.
- *  1. Split: focus on one shade's lights; only taps on the other shade reach them.
- *  2. One lantern that is in every shortest answer from here.
- *  3. Every tap needed in the focused half.
- *  4. Full answer (spoiler).
+ * Three hints, each telling more than the last, computed live from the current
+ * position so they follow the player when they wander off.
+ *  1. Small hint: which lights to look at first, and which lanterns can reach them.
+ *  2. Idea: one lantern that is in every shortest answer from here.
+ *  3. Full hint: every tap that is left (spoiler).
  */
 data class HintView(
     val tier: Int,
@@ -22,8 +21,17 @@ data class HintView(
 )
 
 object Hints {
-    const val MAX_TIER = 4
-    val tierNames = listOf("", "Split", "One lantern", "Half the answer", "Full answer")
+    const val MAX_TIER = 3
+    val tierNames = listOf("", "Small hint", "Idea", "Full hint")
+    val tierDetails = listOf(
+        "",
+        "Shows which lights to look at first.",
+        "Rings one lantern you should tap.",
+        "Rings every tap that is left. Spoils the street.",
+    )
+
+    /** Every hint opened costs this many from the player's hints. */
+    const val COST = 1
 
     fun shadeName(shade: Int) = if (shade == 0) "pale" else "dark"
 
@@ -44,11 +52,11 @@ object Hints {
         val focusLights = lit and board.shadeMask(focus)
         val reachers = board.shadeMask(other)
         val dimmed = board.fullMask and (focusLights or reachers).inv()
-        val special = if (board.hasSpecialTiles) " The special lantern breaks this rule." else ""
+        val special = if (board.hasSpecialTiles) " The special lantern follows its own rule." else ""
         val splitMsg = if (lit0 == 0 || lit1 == 0) {
-            "Every light sits on ${shadeName(focus)} cobbles, so only taps on ${shadeName(other)} cobbles matter.$special"
+            "Only the lanterns that are not faded can reach these lights. Every light sits on ${shadeName(focus)} cobbles, so tap ${shadeName(other)} ones.$special"
         } else {
-            "Solve one half at a time. Lights on ${shadeName(focus)} cobbles are reached only by taps on ${shadeName(other)} cobbles.$special"
+            "Start with the lights that are not faded. Only ${shadeName(other)} cobbles can reach them, so the faded lanterns can wait.$special"
         }
         if (tier == 1) return HintView(1, splitMsg, dimmed = dimmed, focusShade = focus)
 
@@ -57,15 +65,9 @@ object Hints {
         if (tier == 2) {
             val preferred = inEvery and reachers
             val pick = if (preferred != 0L) preferred else inEvery
-            if (pick == 0L) return HintView(2, "Several answers share no lantern. Try the split hint.", dimmed = dimmed, focusShade = focus)
-            val one = pick.takeLowestOneBit()
-            return HintView(2, "The ringed lantern is part of every shortest answer from here.", ringed = one)
+            val one = (if (pick != 0L) pick else sol).takeLowestOneBit()
+            return HintView(2, "Tap the ringed lantern. It is part of the shortest answer from here.", ringed = one)
         }
-        if (tier == 3) {
-            val half = sol and reachers
-            val ring = if (half != 0L) half else sol
-            return HintView(3, "These taps clear the lights on ${shadeName(focus)} cobbles. The rest is yours.", dimmed = dimmed, ringed = ring, focusShade = focus)
-        }
-        return HintView(4, "Spoiler: tap every ringed lantern, in any order. A ringed mark means tap it again to take it back.", ringed = sol)
+        return HintView(3, "Tap every ringed lantern, in any order. Already tapped one by mistake? Tap it again to take it back.", ringed = sol)
     }
 }
