@@ -33,6 +33,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -89,7 +90,7 @@ fun PlayArea(
     var hover by remember(session) { mutableIntStateOf(-1) }
     var cursor by remember(session) { mutableIntStateOf(-1) }
     var announcement by remember(session) { mutableStateOf(statusLine(session)) }
-    var confirmSpoiler by remember { mutableStateOf(false) }
+    var hintMenu by remember { mutableStateOf(false) }
     var showSplit by remember { mutableStateOf(progress.alwaysShowSplit) }
     var rejectTile by remember(session) { mutableIntStateOf(-1) }
     var rejectSeq by remember(session) { mutableIntStateOf(0) }
@@ -100,6 +101,15 @@ fun PlayArea(
     val hintsAllowed = !session.litOnly
 
     LaunchedEffect(session) { focus.tryRequest() }
+
+    // A stray back gesture asks before leaving a street that is not finished.
+    val nav = LocalNavigator.current
+    DisposableEffect(nav, session, session.solved) {
+        if (nav != null) {
+            if (!session.solved) nav.guard = session else if (nav.guard === session) nav.guard = null
+        }
+        onDispose { if (nav?.guard === session) nav.guard = null }
+    }
 
     fun doTap(i: Int) {
         val e = session.tap(i) ?: run {
@@ -143,11 +153,10 @@ fun PlayArea(
         onChanged()
     }
 
-    fun nextHint() {
-        if (!hintsAllowed || session.solved) return
+    fun openHints() {
+        if (!hintsAllowed || session.solved || session.hintTier >= Hints.MAX_TIER) return
         feedback.click()
-        if (session.hintTier + 1 == Hints.MAX_TIER) confirmSpoiler = true
-        else if (session.hintTier < Hints.MAX_TIER) session.hintTier++
+        hintMenu = true
     }
 
     fun moveCursor(dr: Int, dc: Int) {
@@ -187,7 +196,7 @@ fun PlayArea(
                         Key.Spacebar, Key.Enter, Key.NumPadEnter -> if (cursor >= 0) doTap(cursor) else cursor = 0
                         Key.U, Key.Z, Key.Backspace -> undo()
                         Key.R -> reset()
-                        Key.H -> nextHint()
+                        Key.H -> openHints()
                         else -> return@onPreviewKeyEvent false
                     }
                     true
@@ -250,7 +259,7 @@ fun PlayArea(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.s),
                 ) {
                     Column(Modifier.padding(Space.m)) {
-                        Text("Hint ${h.tier} of ${Hints.MAX_TIER}: ${Hints.tierNames[h.tier]}", color = street.hint, style = MaterialTheme.typography.titleSmall)
+                        Text(Hints.tierNames[h.tier], color = street.hint, style = MaterialTheme.typography.titleSmall)
                         Text(h.message)
                     }
                 }
@@ -265,7 +274,7 @@ fun PlayArea(
                         Text("A hint shows where to look without giving the answer away.")
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             TextButton(onClick = { nudgeDismissed = true }) { Text("Not now") }
-                            TextButton(onClick = { nextHint() }) { Text("Show a hint") }
+                            TextButton(onClick = { openHints() }) { Text("Show a hint") }
                         }
                     }
                 }
@@ -284,12 +293,12 @@ fun PlayArea(
                 OutlinedButton(onClick = { undo() }, enabled = live && session.taps > 0, modifier = h) { Text("Undo") }
                 OutlinedButton(onClick = { reset() }, enabled = live && session.taps > 0, modifier = h) { Text("Restart") }
                 if (hintsAllowed) {
-                    val hintLabel = if (session.hintTier == 0) "Hint" else "Hint ${session.hintTier + 1}"
+                    val hintLabel = "Hint · ${progress.hints}"
                     val canHint = live && session.hintTier < Hints.MAX_TIER
                     if (showNudge) {
-                        Button(onClick = { nextHint() }, enabled = canHint, modifier = h) { Text(hintLabel) }
+                        Button(onClick = { openHints() }, enabled = canHint, modifier = h) { Text(hintLabel) }
                     } else {
-                        OutlinedButton(onClick = { nextHint() }, enabled = canHint, modifier = h) { Text(hintLabel) }
+                        OutlinedButton(onClick = { openHints() }, enabled = canHint, modifier = h) { Text(hintLabel) }
                     }
                 }
                 FilterChip(
@@ -328,15 +337,53 @@ fun PlayArea(
         }
     }
 
-    if (confirmSpoiler) {
-        AlertDialog(
-            onDismissRequest = { confirmSpoiler = false },
-            title = { Text("Show the full answer?") },
-            text = { Text("This spoils the street. The answer updates as you play, so you can still finish it yourself.") },
-            confirmButton = { TextButton(onClick = { session.hintTier = Hints.MAX_TIER; confirmSpoiler = false }) { Text("Show answer") } },
-            dismissButton = { TextButton(onClick = { confirmSpoiler = false }) { Text("Not yet") } },
+    if (hintMenu) {
+        HintMenu(
+            current = session.hintTier,
+            left = progress.hints,
+            onPick = { tier ->
+                if (progress.spendHints(Hints.COST)) {
+                    feedback.click()
+                    session.hintTier = tier
+                }
+                hintMenu = false
+            },
+            onDismiss = { hintMenu = false },
         )
     }
+}
+
+/** Lets the player pick how much help they want. Hints already shown stay free. */
+@Composable
+private fun HintMenu(current: Int, left: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+    val street = LocalStreet.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Need help?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                Text(
+                    if (left > 0) "You have $left hint${if (left == 1) "" else "s"}. Each one costs ${Hints.COST}."
+                    else "No hints left. Put a new street to sleep to earn one.",
+                    color = street.textDim,
+                )
+                for (tier in 1..Hints.MAX_TIER) {
+                    val shown = tier <= current
+                    OutlinedButton(
+                        onClick = { onPick(tier) },
+                        enabled = !shown && left >= Hints.COST,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = Space.touch),
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(vertical = Space.xs)) {
+                            Text(Hints.tierNames[tier] + if (shown) " · showing" else "", style = MaterialTheme.typography.titleSmall)
+                            Text(Hints.tierDetails[tier], style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+    )
 }
 
 private fun statusLine(s: GameSession): String {

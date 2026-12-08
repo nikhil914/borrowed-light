@@ -17,7 +17,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -233,6 +239,7 @@ fun CustomScreen(puzzle: Puzzle, progress: Progress, onBack: () -> Unit) {
 @Composable
 fun SettingsScreen(progress: Progress, onBack: () -> Unit) {
     val feedback = rememberFeedback(progress)
+    var redeeming by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         TopBar("Settings", onBack, "Home")
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Space.l, vertical = Space.s)) {
@@ -257,8 +264,53 @@ fun SettingsScreen(progress: Progress, onBack: () -> Unit) {
                 progress.litOnly,
                 enabled = progress.allSolved,
             ) { progress.litOnly = it; feedback.toggle(it) }
+            SectionTitle("Hints")
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = Space.s),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(Modifier.weight(1f).padding(end = Space.m)) {
+                    Text("You have ${progress.hints} hint${if (progress.hints == 1) "" else "s"}", style = MaterialTheme.typography.titleMedium)
+                    Text("Every new street or night you solve earns one.", color = LocalStreet.current.textDim, style = MaterialTheme.typography.bodySmall)
+                }
+                TextButton(onClick = { feedback.click(); redeeming = true }, modifier = Modifier.heightIn(min = Space.touch)) { Text("Enter code") }
+            }
         }
     }
+    if (redeeming) RedeemDialog(progress, onClose = { redeeming = false })
+}
+
+@Composable
+private fun RedeemDialog(progress: Progress, onClose: () -> Unit) {
+    var code by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf<String?>(null) }
+    fun submit() {
+        result = when (val r = progress.redeem(code)) {
+            is Progress.Redeem.Added -> "Added ${r.hints} hints."
+            Progress.Redeem.AlreadyUsed -> "This code was already used here."
+            Progress.Redeem.Invalid -> "That code doesn't work."
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Enter code") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = { code = it.take(20); result = null },
+                    singleLine = true,
+                    label = { Text("Code") },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                result?.let { Text(it, color = LocalStreet.current.mark) }
+            }
+        },
+        confirmButton = { TextButton(onClick = { submit() }, enabled = code.isNotBlank()) { Text("Redeem") } },
+        dismissButton = { TextButton(onClick = onClose) { Text("Close") } },
+    )
 }
 
 @Composable

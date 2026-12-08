@@ -26,7 +26,7 @@ async function open(screen, theme = 'dark') {
   return Date.now() - t0;
 }
 
-const screens = ['home', 'streets', 'street-1', 'street-4', 'street-11', 'street-14', 'street-20', 'daily', 'workshop', 'settings'];
+const screens = ['home', 'streets', 'street-1', 'street-4', 'street-11', 'street-14', 'street-20', 'daily', 'workshop', 'settings', 'learn'];
 for (const s of screens) {
   await open(s, 'dark');
   await page.screenshot({ path: `${out}/${s}.png` });
@@ -45,8 +45,14 @@ await page.screenshot({ path: `${out}/onboard-guide.png` });
 // Street 4 (#oo / ooo). Answer: tap (0,1) then (1,2).
 await open('street-4');
 await page.mouse.click(240, 60);
-await key('h'); await page.screenshot({ path: `${out}/play-hint1.png` });
-await key('h'); await page.screenshot({ path: `${out}/play-hint2.png` });
+// H opens the hint menu; pick Small hint, then Idea.
+await key('h'); await page.screenshot({ path: `${out}/play-hint-menu.png` });
+await page.mouse.click(240, 380); await page.waitForTimeout(400);
+await page.mouse.click(240, 60);
+await page.screenshot({ path: `${out}/play-hint1.png` });
+await key('h'); await page.mouse.click(240, 441); await page.waitForTimeout(400);
+await page.mouse.click(240, 60);
+await page.screenshot({ path: `${out}/play-hint2.png` });
 await key('ArrowRight'); await key('ArrowRight');
 await page.keyboard.press('Space'); await page.waitForTimeout(90);
 await page.screenshot({ path: `${out}/play-tap-feedback.png` });

@@ -60,7 +60,7 @@ object Daily {
         archive: Boolean = false,
     ): String {
         val marks = setbacks.joinToString("") { if (it) "🏮" else "🌑" }
-        val hintText = if (hints == 0) "no hints" else "hint ${hints}/4"
+        val hintText = if (hints == 0) "no hints" else "hint ${hints}/${Hints.MAX_TIER}"
         return buildString {
             append("Borrowed Light · $date")
             if (archive) append(" (archive)")

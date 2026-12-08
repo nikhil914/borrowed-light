@@ -12,15 +12,16 @@ import app.borrowedlight.ui.PlatformHooks
 import com.google.android.play.core.review.ReviewManagerFactory
 
 class MainActivity : ComponentActivity() {
-    private val navigator = Navigator()
+    private val navigator = Navigator(onExit = { finish() })
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        // Back walks the game's own screens first and leaves the app only from Home.
+        // Back walks the game's own screens first. It asks before leaving an unfinished
+        // street, and before leaving the app from Home.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (!navigator.back()) {
+                if (!navigator.systemBack()) {
                     isEnabled = false
                     onBackPressedDispatcher.onBackPressed()
                     isEnabled = true
