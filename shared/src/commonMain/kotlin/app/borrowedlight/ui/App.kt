@@ -244,17 +244,17 @@ private fun BackQuestion(ask: Navigator.Ask, losesTaps: Boolean, onAnswer: (Bool
     val leave = ask == Navigator.Ask.LeaveStreet
     AlertDialog(
         onDismissRequest = { onAnswer(false) },
-        title = { Text(if (leave) "Leave this street?" else "Exit Borrowed Light?") },
+        title = { Text(if (leave) "End this game?" else "Exit Borrowed Light?") },
         text = {
             Text(
                 when {
-                    !leave -> "Your progress is saved."
+                    !leave -> "Are you sure you want to exit? Your progress is saved."
                     losesTaps -> "Are you sure? Your taps on this street will be lost."
-                    else -> "Are you sure? Your taps are saved, so you can finish it later."
+                    else -> "Are you sure? Your taps are saved, so you can finish this street later."
                 },
             )
         },
-        confirmButton = { TextButton(onClick = { onAnswer(true) }) { Text(if (leave) "Leave" else "Exit") } },
+        confirmButton = { TextButton(onClick = { onAnswer(true) }) { Text(if (leave) "End game" else "Exit") } },
         dismissButton = { TextButton(onClick = { onAnswer(false) }) { Text(if (leave) "Keep playing" else "Stay") } },
     )
 }
