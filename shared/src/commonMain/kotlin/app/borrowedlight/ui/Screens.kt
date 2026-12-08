@@ -23,11 +23,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,7 +46,10 @@ import app.borrowedlight.game.GameSession
 import app.borrowedlight.game.Progress
 import app.borrowedlight.levels.Levels
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
 
 @Composable
 fun LevelScreen(
@@ -59,6 +64,7 @@ fun LevelScreen(
     val litOnly = progress.litOnly && progress.allSolved
     var attempt by remember(level) { mutableStateOf(0) }
     val feedback = rememberFeedback(progress)
+    val scope = rememberCoroutineScope()
     val session = remember(level, litOnly, attempt) {
         GameSession(l.puzzle, litOnly).also { if (!litOnly) it.restore(progress.inProgress(level)) }
     }
@@ -69,7 +75,14 @@ fun LevelScreen(
         subtitle = l.caption,
         onBack = onBack,
         backLabel = backLabel,
-        onSolved = { if (!litOnly) progress.recordSolve(l.number, session.taps) },
+        onSolved = {
+            if (!litOnly) {
+                progress.recordSolve(l.number, session.taps)
+                if (shouldAskForReview(progress, session.hintTier, session.taps, session.shortest)) {
+                    scope.launch { delay(REVIEW_DELAY_MS); askForReview(progress) }
+                }
+            }
+        },
         onChanged = { if (!litOnly && !session.solved) progress.saveInProgress(level, session.tapOrder) },
         guideFirstTaps = level == 1 && !litOnly,
     ) {
@@ -92,19 +105,39 @@ fun LevelScreen(
     }
 }
 
+/** Lets the win wave finish before the store's sheet slides over it. */
+private const val REVIEW_DELAY_MS = 1600L
+
+/**
+ * Tonight's street, or a past night's from the archive when [date] is before today.
+ * Only tonight's solve counts for the streak.
+ */
 @Composable
-fun DailyScreen(progress: Progress, onBack: () -> Unit) {
-    val date = remember { Daily.today() }
-    var made by remember { mutableStateOf<Triple<Puzzle, Analysis, Daily.Spec>?>(null) }
+fun DailyScreen(
+    progress: Progress,
+    onBack: () -> Unit,
+    date: LocalDate = Daily.today(),
+    backLabel: String = "Home",
+    onArchive: (() -> Unit)? = null,
+) {
+    val today = remember { Daily.today() }
+    val live = date == today
+    val title = if (live) "Tonight · $date" else "Archive · $date"
+    var made by remember(date) { mutableStateOf<Triple<Puzzle, Analysis, Daily.Spec>?>(null) }
     LaunchedEffect(date) { made = withContext(Dispatchers.Default) { Daily.puzzleFor(date) } }
+    val archiveButton: @Composable () -> Unit = {
+        if (onArchive != null) {
+            TextButton(onClick = onArchive, modifier = Modifier.heightIn(min = Space.touch)) { Text("Past nights") }
+        }
+    }
     val m = made
     if (m == null) {
         Column(Modifier.fillMaxSize()) {
-            TopBar("Tonight's street", onBack, "Home")
+            TopBar(title, onBack, backLabel, trailing = archiveButton)
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator()
-                    Text("Lighting tonight's street…", modifier = Modifier.padding(12.dp))
+                    Text(if (live) "Lighting tonight's street…" else "Lighting that night's street…", modifier = Modifier.padding(12.dp))
                 }
             }
         }
@@ -113,29 +146,67 @@ fun DailyScreen(progress: Progress, onBack: () -> Unit) {
     val (puzzle, _, spec) = m
     var attempt by remember { mutableStateOf(0) }
     val session = remember(puzzle, attempt) { GameSession(puzzle) }
+    val scope = rememberCoroutineScope()
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
     val previous = progress.dailyResult(date.toString())
+    val streak = remember(progress.dailyVersion) { progress.streak(today) }
+    val streakText = when {
+        !live -> " Archive solves don't count toward your streak."
+        streak.current >= 2 -> " Streak: ${streak.current} nights."
+        else -> ""
+    }
     PlayArea(
         session = session,
         progress = progress,
-        title = "Tonight · $date",
-        subtitle = "${spec.label}: ${spec.rows}×${spec.cols}." + (previous?.let { " Your best tonight: $it taps." } ?: ""),
+        title = title,
+        subtitle = "${spec.label}: ${spec.rows}×${spec.cols}." + (previous?.let { " Your best: $it taps." } ?: "") + streakText,
         onBack = onBack,
-        backLabel = "Home",
-        onSolved = { progress.recordDaily(date.toString(), session.taps) },
+        backLabel = backLabel,
+        onSolved = {
+            progress.recordDaily(date.toString(), session.taps, live)
+            if (shouldAskForReview(progress, session.hintTier, session.taps, session.shortest)) {
+                scope.launch { delay(REVIEW_DELAY_MS); askForReview(progress) }
+            }
+        },
+        topTrailing = archiveButton,
     ) {
+        val share = PlatformHooks.share
         SolvedButtons {
-            OutlinedButton(onClick = { attempt++; copied = false }) { Text("Again") }
-            Button(onClick = {
-                clipboard.setText(AnnotatedString(Daily.shareText(date, spec, session.taps, session.shortest, session.setbacks.toList(), session.hintTier)))
-                copied = true
-            }) { Text(if (copied) "Copied" else "Copy result") }
+            OutlinedButton(onClick = { attempt++; copied = false }, modifier = Modifier.heightIn(min = Space.touch)) { Text("Again") }
+            Button(
+                onClick = {
+                    val text = Daily.shareText(
+                        date, spec, session.taps, session.shortest, session.setbacks.toList(), session.hintTier,
+                        streak = progress.streak(today).current, archive = !live,
+                    )
+                    if (share != null) share(text) else {
+                        clipboard.setText(AnnotatedString(text))
+                        copied = true
+                    }
+                },
+                modifier = Modifier.heightIn(min = Space.touch),
+            ) { Text(if (share != null) "Share result" else if (copied) "Copied" else "Copy result") }
         }
-        Text("Same street for everyone tonight. The share card shows your setbacks, not your taps.",
-            color = LocalStreet.current.textDim, modifier = Modifier.padding(top = 8.dp))
+        if (live) {
+            val s = progress.streak(today)
+            Text(
+                streakLine(s.current, s.skipReady),
+                color = LocalStreet.current.mark, textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        Text("Same street for everyone tonight. The share card shows your setbacks, not the board.",
+            color = LocalStreet.current.textDim, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
     }
+}
+
+fun streakLine(current: Int, skipReady: Boolean): String {
+    val nights = if (current == 1) "1 night" else "$current nights"
+    val skip = if (skipReady) "Your free skip is ready: miss one night and the streak holds."
+    else "Free skip used. Solve 7 nights in a row to earn it back."
+    return "Streak: $nights. $skip"
 }
 
 @Composable
