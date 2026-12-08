@@ -37,12 +37,15 @@ import androidx.compose.ui.unit.dp
 import app.borrowedlight.engine.Puzzle
 import app.borrowedlight.game.Progress
 import app.borrowedlight.levels.Levels
+import kotlinx.datetime.LocalDate
 
 sealed interface Screen {
     data object Home : Screen
     data object LevelSelect : Screen
     data class Play(val level: Int) : Screen
     data object Daily : Screen
+    data object DailyArchive : Screen
+    data class DailyPast(val date: LocalDate) : Screen
     data object Workshop : Screen
     data class PlayCustom(val puzzle: Puzzle) : Screen
     data object Settings : Screen
@@ -60,6 +63,7 @@ fun screenFromName(name: String?): Screen {
             ?.takeIf { it in 1..Levels.all.size }?.let { Screen.Play(it) } ?: Screen.Home
         n == "streets" -> Screen.LevelSelect
         n == "daily" -> Screen.Daily
+        n == "archive" -> Screen.DailyArchive
         n == "workshop" -> Screen.Workshop
         n == "settings" -> Screen.Settings
         n == "learn" -> Screen.Learn
@@ -86,6 +90,8 @@ class Navigator(start: Screen = Screen.Home, private val onExit: (() -> Unit)? =
         Screen.LevelSelect -> "Streets"
         Screen.Workshop -> "Workshop"
         Screen.Settings -> "Settings"
+        Screen.Daily -> "Tonight"
+        Screen.DailyArchive -> "Past nights"
         else -> "Home"
     }
 
@@ -149,7 +155,7 @@ class Navigator(start: Screen = Screen.Home, private val onExit: (() -> Unit)? =
         }
     }
 
-    private fun isPlaying(s: Screen) = s is Screen.Play || s is Screen.PlayCustom || s == Screen.Daily
+    private fun isPlaying(s: Screen) = s is Screen.Play || s is Screen.PlayCustom || s == Screen.Daily || s is Screen.DailyPast
 }
 
 /** The app's navigator, for screens that need to tell it about unsaved play. */
@@ -204,7 +210,9 @@ fun App(startScreen: Screen = Screen.Home, navigator: Navigator? = null, forcedT
                             onNext = { nav.replace(Screen.Play(it)) },
                             onAllStreets = { nav.push(Screen.LevelSelect) },
                         )
-                        Screen.Daily -> DailyScreen(progress, onBack = { nav.back() })
+                        Screen.Daily -> DailyScreen(progress, onBack = { nav.back() }, onArchive = { nav.push(Screen.DailyArchive) })
+                        Screen.DailyArchive -> DailyArchiveScreen(progress, onBack = { nav.back() }, backLabel = nav.backLabel, onPlay = { nav.push(Screen.DailyPast(it)) })
+                        is Screen.DailyPast -> DailyScreen(progress, onBack = { nav.back() }, date = s.date, backLabel = nav.backLabel)
                         Screen.Workshop -> WorkshopScreen(
                             state = workshop,
                             progress = progress,

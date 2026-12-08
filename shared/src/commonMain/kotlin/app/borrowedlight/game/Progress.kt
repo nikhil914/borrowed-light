@@ -4,8 +4,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.borrowedlight.codes.HintCodes
+import app.borrowedlight.daily.Streak
 import app.borrowedlight.levels.Levels
 import com.russhwolf.settings.Settings
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
 
 /** Saved progress and preferences. */
 class Progress(private val store: Store = openStore()) {
@@ -59,6 +63,13 @@ class Progress(private val store: Store = openStore()) {
     /** The street the player last opened, so Continue returns to it. */
     var lastLevel by intPref("lastLevel", 0)
 
+    /** Set once the store review sheet has been offered, so it is never offered twice. */
+    var reviewAsked by pref("reviewAsked", false)
+
+    /** Bumped on every daily solve, so screens that show the streak recompute it. */
+    var dailyVersion by mutableStateOf(0)
+        private set
+
     val allSolved: Boolean get() = solved.size >= Levels.all.size
 
     fun isUnlocked(level: Int): Boolean = level <= solved.size + Levels.UNLOCK_WINDOW || level in solved
@@ -91,11 +102,29 @@ class Progress(private val store: Store = openStore()) {
         if (b == null || taps < b) store.putInt("best_$level", taps)
     }
 
-    fun dailyResult(date: String): Int? = store.getIntOrNull("daily_$date")
-    fun recordDaily(date: String, taps: Int) {
-        val b = dailyResult(date)
-        if (b == null) hints += 1
-        if (b == null || taps < b) store.putInt("daily_$date", taps)
+    /** Best taps for a night's street, whether solved on the night or later from the archive. */
+    fun dailyResult(date: String): Int? =
+        listOfNotNull(store.getIntOrNull("daily_$date"), store.getIntOrNull("archive_$date")).minOrNull()
+
+    /**
+     * [live] is true when the street was solved on its own night. Only those count for the
+     * streak; archive solves are kept apart under their own key.
+     */
+    fun recordDaily(date: String, taps: Int, live: Boolean = true) {
+        val key = if (live) "daily_$date" else "archive_$date"
+        val b = store.getIntOrNull(key)
+        if (dailyResult(date) == null) hints += 1
+        if (b == null || taps < b) store.putInt(key, taps)
+        dailyVersion++
+    }
+
+    fun streak(today: LocalDate): Streak {
+        val t = today.toEpochDays().toInt()
+        val days = (0..STREAK_LOOKBACK).mapNotNullTo(HashSet()) { back ->
+            val d = today.minus(back, DateTimeUnit.DAY)
+            if (store.getIntOrNull("daily_$d") != null) t - back else null
+        }
+        return Streak.of(days, t)
     }
 
     private fun pref(key: String, default: Boolean) = object {
@@ -129,6 +158,7 @@ class Progress(private val store: Store = openStore()) {
         const val KEY_SOLVED = "solved"
         const val KEY_REDEEMED = "redeemed"
         const val STARTING_HINTS = 10
+        const val STREAK_LOOKBACK = 400
 
         /**
          * Platform storage, or memory when it is unavailable (for example web storage

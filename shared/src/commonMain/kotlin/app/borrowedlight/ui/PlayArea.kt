@@ -79,6 +79,7 @@ fun PlayArea(
     onSolved: () -> Unit,
     onChanged: () -> Unit = {},
     guideFirstTaps: Boolean = false,
+    topTrailing: @Composable () -> Unit = {},
     solvedPanel: @Composable () -> Unit,
 ) {
     val street = LocalStreet.current
@@ -201,7 +202,7 @@ fun PlayArea(
                     true
                 },
         ) {
-            TopBar(title, onBack, backLabel)
+            TopBar(title, onBack, backLabel, trailing = topTrailing)
             if (subtitle != null) {
                 Text(
                     subtitle, color = street.textDim, textAlign = TextAlign.Center,

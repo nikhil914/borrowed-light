@@ -12,6 +12,7 @@
 | Shrinking | R8 with resource shrinking; the mapping file travels inside the bundle |
 | Privacy policy URL | https://nikhil914.github.io/borrowed-light/privacy/ (source: the nikhil914.github.io repository) |
 | Store listing | `fastlane/metadata/android/en-US/` (text, icon, feature graphic, phone screenshots) |
+| Google libraries | Play In-App Review only (the rating sheet after a clean win); it sends nothing from the app |
 
 ## Upload key
 
@@ -49,6 +50,9 @@ and run `./gradlew :androidApp:bundleRelease`.
 1. Bump `versionCode` (by one) and `versionName` in `androidApp/build.gradle.kts`. Every Play upload needs a
    new `versionCode`; Play rejects a code it has seen before, even on the internal track.
 2. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (500 characters max).
+   Write it for players, not for the repository: one bullet per thing they will notice, in plain words
+   ("Tonight's street now keeps a streak"), never "bug fixes" or build details. It becomes the Play
+   "What's new" text and the GitHub release notes.
 3. Merge to `main`. The **Android release** workflow sees a `versionName` with no tag yet, builds the signed
    `.aab`, creates the tag `v<versionName>` and a GitHub release with the bundle and R8 mapping attached, then
    uploads the bundle to the Play **internal testing** track (release notes from the changelog).

@@ -15,7 +15,7 @@ dependencies {
     implementation(projects.shared)
 
     implementation(libs.androidx.activity.compose)
-
+    implementation(libs.play.review)
 }
 
 // Release signing comes from the environment (CI secrets) or from ~/.gradle/gradle.properties.
