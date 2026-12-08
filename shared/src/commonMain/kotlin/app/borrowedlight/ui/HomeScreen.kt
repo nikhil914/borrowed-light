@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.borrowedlight.engine.parsePuzzle
+import app.borrowedlight.game.Daily
 import app.borrowedlight.game.Progress
 import app.borrowedlight.levels.Levels
 
@@ -71,7 +72,10 @@ fun HomeScreen(progress: Progress, navigate: (Screen) -> Unit) {
         Spacer(Modifier.height(Space.m))
         OutlinedButton(onClick = { go(Screen.LevelSelect) }, modifier = w) { Text("Streets · $solved of ${Levels.all.size}") }
         Spacer(Modifier.height(Space.m))
-        OutlinedButton(onClick = { go(Screen.Daily) }, modifier = w) { Text("Tonight's street") }
+        val streak = remember(progress.dailyVersion) { progress.streak(Daily.today()).current }
+        OutlinedButton(onClick = { go(Screen.Daily) }, modifier = w) {
+            Text(if (streak >= 2) "Tonight's street · streak $streak" else "Tonight's street")
+        }
         Spacer(Modifier.height(Space.m))
         OutlinedButton(onClick = { go(Screen.Workshop) }, modifier = w) { Text("Workshop") }
         Spacer(Modifier.height(Space.l))

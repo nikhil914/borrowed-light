@@ -1,14 +1,17 @@
+No ads. No data collected. No in-app purchases. Just a calm logic puzzle that works offline.
+
 The switch never controls itself.
 
-Borrowed Light is a quiet logic puzzle about a street of lanterns. Tap a lantern and its four neighbours flip between lit and dark. The lantern you tapped never changes. Your goal is simple: put every light out.
+Borrowed Light is a brain puzzle game about a street of lanterns. Tap a lantern and its four neighbours flip between lit and dark. The lantern you tapped never changes. Your goal is simple: turn every light off.
 
 It sounds easy until the board pushes back. Some streets can only be finished by lighting a lantern first. A move that looks like a setback is often part of the shortest answer.
 
 WHAT'S INSIDE
-• 70 streets in ten chapters, from two lanterns to whole districts
+• 70 logic puzzles in ten chapters, from two lanterns to whole districts
 • Odd-shaped streets with holes, corners and dead ends
 • Bridge lanterns that reach all eight ways, and one lantern that lights itself
-• Tonight's street: a new puzzle every day, the same for everyone, with a spoiler-free share card
+• Tonight's street: a new daily puzzle, the same for everyone, with a spoiler-free result to share
+• A daily streak with one free skip, and an archive of past nights to catch up on
 • Workshop: paint your own street and the solver tells you, as you go, whether it can be solved, how many answers it has and how hard it is
 
 PLAY YOUR WAY
@@ -18,5 +21,7 @@ PLAY YOUR WAY
 • Night and Day themes, high contrast and reduced motion
 • Lit and dark lanterns differ in shape as well as colour, with screen reader labels
 
-NO ADS. NO TRACKING.
-Borrowed Light works offline, shows no ads, has no in-app purchases and collects no data. Your progress stays on your phone.
+If you enjoy sudoku, nonograms or other quiet brain teasers, give tonight's street a try.
+
+NO ADS. NO DATA COLLECTED.
+Borrowed Light shows no ads, has no in-app purchases and collects no data. Your progress stays on your phone.

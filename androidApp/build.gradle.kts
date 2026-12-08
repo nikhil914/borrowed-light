@@ -15,7 +15,7 @@ dependencies {
     implementation(projects.shared)
 
     implementation(libs.androidx.activity.compose)
-
+    implementation(libs.play.review)
 }
 
 // Release signing comes from the environment (CI secrets) or from ~/.gradle/gradle.properties.
@@ -35,8 +35,8 @@ android {
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         // Bump both for every Play upload. Play rejects a versionCode it has already seen.
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.1.0"
     }
     signingConfigs {
         if (keystorePath != null) {
