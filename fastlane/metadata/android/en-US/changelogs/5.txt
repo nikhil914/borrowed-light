@@ -1,0 +1,4 @@
+• Streets 21 to 70 now get harder as you go. No chapter starts easier than the one before, and no street is easier than the one before it in its chapter.
+• Later streets need two, three and then four setbacks, where you light more before you can clear the street.
+• Before Dawn starts with only a few lights on big streets. To clear them, you have to light more lanterns than you started with.
+• The Workshop shows how many setbacks your puzzle needs and how far it climbs above its start.

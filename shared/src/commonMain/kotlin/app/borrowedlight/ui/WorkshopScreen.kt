@@ -214,7 +214,9 @@ private fun verdict(p: Puzzle?, a: Analysis?): String {
     val answers = if (a.kernel == 0) "one answer" else "${1 shl a.kernel} answers"
     val parts = mutableListOf("Solvable in ${a.shortest} taps", answers)
     if (a.shortestCount > 1) parts += "${a.shortestCount} tie for shortest"
-    if (a.relightForced) parts += "needs a setback"
+    if (a.setbacks > 1) parts += "needs ${a.setbacks} setbacks"
+    else if (a.relightForced) parts += "needs a setback"
+    if (a.climb > 0) parts += "climbs ${a.climb} above the start"
     if (a.greedyFails) parts += "greedy play fails"
     if (a.temptingMoves.isNotEmpty()) parts += "${a.temptingMoves.size} tempting wrong taps"
     return parts.joinToString(" · ") + "."

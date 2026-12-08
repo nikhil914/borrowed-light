@@ -26,6 +26,10 @@ data class Analysis(
     /** Lit tiles on shade 0 and shade 1. */
     val litByShade: Pair<Int, Int>,
     val shortestSolution: Long,
+    /** Fewest taps that raise the light count, over every order of every shortest solution. */
+    val setbacks: Int = 0,
+    /** Fewest lights above the starting count the player must pass through on a shortest solution. */
+    val climb: Int = 0,
 )
 
 object Analyzer {
@@ -43,6 +47,7 @@ object Analyzer {
                 emptyList(), false, false, emptyList(), 0.0, split, 0L)
         val w = all.minOf { it.bitCount() }
         val mins = all.filter { it.bitCount() == w }
+        val orders = mins.map { orderCost(e, lights, it) }
         return Analysis(
             solvable = true,
             tiles = board.size,
@@ -57,7 +62,42 @@ object Analyzer {
             deductionShare = deductionShare(e, lights),
             litByShade = split,
             shortestSolution = mins.first(),
+            setbacks = orders.minOf { it.first },
+            climb = orders.minOf { it.second },
         )
+    }
+
+    /**
+     * Over every order of [solution]'s taps: the fewest taps that raise the light count,
+     * and the smallest peak above the starting count. Both are 0 past [MAX_ORDER_TAPS].
+     */
+    fun orderCost(effects: LongArray, lights: Long, solution: Long): Pair<Int, Int> {
+        val clicks = buildList { solution.forEachBit { add(it) } }
+        val k = clicks.size
+        if (k > MAX_ORDER_TAPS) return 0 to 0
+        val n = 1 shl k
+        val count = IntArray(n)
+        val states = LongArray(n)
+        states[0] = lights
+        for (j in 0 until k) for (m in 0 until (1 shl j)) states[m or (1 shl j)] = states[m] xor effects[clicks[j]]
+        for (m in 0 until n) count[m] = states[m].bitCount()
+        val rises = IntArray(n) { Int.MAX_VALUE }
+        val peaks = IntArray(n) { Int.MAX_VALUE }
+        rises[0] = 0
+        peaks[0] = 0
+        val base = count[0]
+        for (m in 0 until n) {
+            if (rises[m] == Int.MAX_VALUE) continue
+            for (j in 0 until k) {
+                if ((m shr j) and 1 == 1) continue
+                val nm = m or (1 shl j)
+                val r = rises[m] + if (count[nm] > count[m]) 1 else 0
+                if (r < rises[nm]) rises[nm] = r
+                val p = maxOf(peaks[m], count[nm] - base)
+                if (p < peaks[nm]) peaks[nm] = p
+            }
+        }
+        return rises[n - 1] to peaks[n - 1]
     }
 
     /** Is there an order of [solution]'s taps in which the light count never rises? */

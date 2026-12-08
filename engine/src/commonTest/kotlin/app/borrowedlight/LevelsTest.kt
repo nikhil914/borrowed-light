@@ -67,7 +67,7 @@ class LevelsTest {
 
     @Test
     fun specialTilesAreNeeded() {
-        for (n in listOf(14, 18, 20) + (31..50) + listOf(64, 67, 69, 70)) {
+        for (n in listOf(14, 18, 20) + (31..50) + listOf(64, 68, 69, 70)) {
             val b = Levels.all[n - 1].puzzle.board
             val special = b.tiles.indices.filter { b.tiles[it].kind != TileKind.NORMAL }
             assertTrue(special.isNotEmpty(), "level $n has no special lantern")
@@ -80,7 +80,7 @@ class LevelsTest {
     @Test
     fun harbourAndBeforeDawnAreOrdinaryStreets() {
         for (n in (21..30) + (61..70)) {
-            if (n !in listOf(64, 67, 69, 70)) assertTrue(!Levels.all[n - 1].puzzle.board.hasSpecialTiles, "level $n")
+            if (n !in listOf(64, 68, 69, 70)) assertTrue(!Levels.all[n - 1].puzzle.board.hasSpecialTiles, "level $n")
         }
         val (s0, s1) = a.getValue(26).litByShade
         assertTrue(s0 == 0 || s1 == 0)
@@ -92,9 +92,9 @@ class LevelsTest {
             assertTrue(a.getValue(n).kernel > 0, "level $n")
             assertTrue(a.getValue(n).solutionLengths.size >= 2, "level $n")
         }
-        assertEquals(listOf(5, 7), a.getValue(52).solutionLengths)
-        assertEquals(listOf(6, 9), a.getValue(54).solutionLengths)
-        assertEquals(10, a.getValue(60).shortest)
+        assertEquals(listOf(11, 13), a.getValue(52).solutionLengths)
+        assertEquals(listOf(12, 15), a.getValue(55).solutionLengths)
+        assertEquals(14, a.getValue(60).shortest)
     }
 
     @Test
@@ -105,10 +105,30 @@ class LevelsTest {
     }
 
     @Test
+    fun laterStreetsKeepGettingHarder() {
+        val chapters = Levels.all.drop(20).groupBy { it.chapter }.values.map { ls -> ls.map { it.number } }
+        var lastOpener = 0
+        for (ns in chapters) {
+            val taps = ns.map { a.getValue(it).shortest }
+            assertEquals(taps.sorted(), taps, "chapter of level ${ns.first()} gets easier somewhere")
+            assertTrue(taps.first() >= lastOpener, "level ${ns.first()} opens easier than the chapter before")
+            lastOpener = taps.first()
+        }
+    }
+
+    @Test
+    fun setbacksDeepenWithEachChapter() {
+        for (n in (23..70) - 26) assertTrue(a.getValue(n).setbacks >= 2, "level $n needs two setbacks")
+        for (n in listOf(40) + (47..50) + (56..70)) assertTrue(a.getValue(n).setbacks >= 3, "level $n needs three setbacks")
+        for (n in 61..70) assertTrue(a.getValue(n).climb >= 1, "level $n must climb above its start")
+        for (n in 66..70) assertEquals(4, a.getValue(n).setbacks, "level $n")
+    }
+
+    @Test
     fun mirrorAndCornerLevels() {
         assertTrue(Levels.all[16].rows.all { it == it.reversed() })
         assertTrue(Levels.all[17].rows == Levels.all[17].rows.reversed())
-        for (n in listOf(29, 62, 68)) assertTrue(Levels.all[n - 1].rows.all { it == it.reversed() }, "level $n")
+        for (n in listOf(29, 62, 67)) assertTrue(Levels.all[n - 1].rows.all { it == it.reversed() }, "level $n")
         val l19 = Levels.all[18].rows
         assertEquals("#oo", l19[0].take(3))
         assertEquals("ooo", l19[1].take(3))
