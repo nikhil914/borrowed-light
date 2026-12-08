@@ -45,7 +45,7 @@ object Daily {
      */
     fun shareText(date: LocalDate, spec: Spec, taps: Int, shortest: Int, setbacks: List<Boolean>, hints: Int): String {
         val marks = setbacks.joinToString("") { if (it) "🏮" else "🌑" }
-        val hintText = if (hints == 0) "no hints" else "hint ${hints}/4"
+        val hintText = if (hints == 0) "no hints" else "hint ${hints}/${Hints.MAX_TIER}"
         return "Borrowed Light · $date\n${spec.rows}×${spec.cols} · $taps taps (shortest $shortest) · $hintText\n$marks"
     }
 }

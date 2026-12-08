@@ -17,7 +17,15 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -38,6 +46,7 @@ sealed interface Screen {
     data object Workshop : Screen
     data class PlayCustom(val puzzle: Puzzle) : Screen
     data object Settings : Screen
+    data object Learn : Screen
 }
 
 /**
@@ -53,6 +62,7 @@ fun screenFromName(name: String?): Screen {
         n == "daily" -> Screen.Daily
         n == "workshop" -> Screen.Workshop
         n == "settings" -> Screen.Settings
+        n == "learn" -> Screen.Learn
         else -> Screen.Home
     }
 }
@@ -61,7 +71,7 @@ fun screenFromName(name: String?): Screen {
  * A back stack, so Back always returns to the screen the player came from. Platforms hook
  * their own back gesture (Android's back button, Escape on desktop and web) to [back].
  */
-class Navigator(start: Screen = Screen.Home) {
+class Navigator(start: Screen = Screen.Home, private val onExit: (() -> Unit)? = null) {
     private val stack = mutableStateListOf<Screen>(Screen.Home).apply { if (start != Screen.Home) add(start) }
 
     /** True when the last move went deeper, used to pick the slide direction. */
@@ -98,7 +108,52 @@ class Navigator(start: Screen = Screen.Home) {
         stack.removeAt(stack.lastIndex)
         return true
     }
+
+    enum class Ask { LeaveStreet, ExitApp }
+
+    /** The "are you sure" question on screen, if any. */
+    var asking by mutableStateOf<Ask?>(null)
+        private set
+
+    /**
+     * Set by the play screen while its street is unsolved, so a stray back gesture
+     * asks first. Holds the owner, because the old and new screens overlap while they
+     * animate.
+     */
+    var guard by mutableStateOf<Any?>(null)
+
+    /** Whether leaving the current street drops its taps (only numbered streets are saved). */
+    val leaveLosesTaps: Boolean get() = current !is Screen.Play
+
+    /**
+     * The device back button or gesture, and Escape. Asks before leaving an unsolved
+     * street, and before leaving the app from Home when the platform can exit.
+     * Returns false when nothing was done with it.
+     */
+    fun systemBack(): Boolean {
+        if (asking != null) { asking = null; return true }
+        if (guard != null && isPlaying(current)) { asking = Ask.LeaveStreet; return true }
+        if (back()) return true
+        if (onExit == null) return false
+        asking = Ask.ExitApp
+        return true
+    }
+
+    fun answer(yes: Boolean) {
+        val a = asking ?: return
+        asking = null
+        if (!yes) return
+        when (a) {
+            Ask.LeaveStreet -> { guard = null; back() }
+            Ask.ExitApp -> onExit?.invoke()
+        }
+    }
+
+    private fun isPlaying(s: Screen) = s is Screen.Play || s is Screen.PlayCustom || s == Screen.Daily
 }
+
+/** The app's navigator, for screens that need to tell it about unsaved play. */
+val LocalNavigator = staticCompositionLocalOf<Navigator?> { null }
 
 /** Forced theme for screenshots and deep links: "dark" or "light". */
 @Composable
@@ -120,13 +175,13 @@ fun App(startScreen: Screen = Screen.Home, navigator: Navigator? = null, forcedT
         Surface(
             Modifier.fillMaxSize().onKeyEvent { ev ->
                 // Escape backs out of any screen that did not use the key itself.
-                if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) nav.back() else false
+                if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) nav.systemBack() else false
             },
             color = colors.night,
             contentColor = colors.text,
         ) {
             val slide = with(LocalDensity.current) { 32.dp.roundToPx() }
-            AnimatedContent(
+            CompositionLocalProvider(LocalNavigator provides nav) { AnimatedContent(
                 targetState = nav.current,
                 transitionSpec = { screenTransition(reduced, nav.forward, slide) },
                 contentKey = { it },
@@ -135,6 +190,11 @@ fun App(startScreen: Screen = Screen.Home, navigator: Navigator? = null, forcedT
                 Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                     when (s) {
                         Screen.Home -> HomeScreen(progress, navigate = { nav.push(it) })
+                        Screen.Learn -> LearnScreen(
+                            progress = progress,
+                            onBack = { nav.back() },
+                            onDone = { progress.learned = true; nav.replace(Screen.Play(progress.resumeLevel())) },
+                        )
                         Screen.LevelSelect -> LevelSelectScreen(progress, onBack = { nav.back() }, onPlay = { nav.push(Screen.Play(it)) })
                         is Screen.Play -> LevelScreen(
                             level = s.level,
@@ -155,7 +215,8 @@ fun App(startScreen: Screen = Screen.Home, navigator: Navigator? = null, forcedT
                         Screen.Settings -> SettingsScreen(progress, onBack = { nav.back() })
                     }
                 }
-            }
+            } }
+            nav.asking?.let { BackQuestion(it, nav.leaveLosesTaps, onAnswer = { yes -> nav.answer(yes) }) }
         }
     }
 }
@@ -168,4 +229,24 @@ private fun screenTransition(reduced: Boolean, forward: Boolean, slide: Int): Co
     val exit = fadeOut(tween(Motion.SHORT, easing = Motion.exit)) +
         slideOutHorizontally(tween(Motion.SHORT, easing = Motion.exit)) { -dir * slide / 2 }
     return enter togetherWith exit
+}
+
+@Composable
+private fun BackQuestion(ask: Navigator.Ask, losesTaps: Boolean, onAnswer: (Boolean) -> Unit) {
+    val leave = ask == Navigator.Ask.LeaveStreet
+    AlertDialog(
+        onDismissRequest = { onAnswer(false) },
+        title = { Text(if (leave) "Leave this street?" else "Exit Borrowed Light?") },
+        text = {
+            Text(
+                when {
+                    !leave -> "Your progress is saved."
+                    losesTaps -> "Are you sure? Your taps on this street will be lost."
+                    else -> "Are you sure? Your taps are saved, so you can finish it later."
+                },
+            )
+        },
+        confirmButton = { TextButton(onClick = { onAnswer(true) }) { Text(if (leave) "Leave" else "Exit") } },
+        dismissButton = { TextButton(onClick = { onAnswer(false) }) { Text(if (leave) "Keep playing" else "Stay") } },
+    )
 }

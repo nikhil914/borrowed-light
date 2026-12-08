@@ -3,6 +3,7 @@ package app.borrowedlight.game
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.borrowedlight.codes.HintCodes
 import app.borrowedlight.levels.Levels
 import com.russhwolf.settings.Settings
 
@@ -25,6 +26,35 @@ class Progress(private val store: Store = openStore()) {
 
     /** Extra text scale on top of the device's own: 100, 115 or 130 percent. */
     var textScalePercent by intPref("textScale", 100)
+
+    /** True once the player has finished the how-to-play lesson. */
+    var learned by pref("learned", false)
+
+    /** Hints the player can still spend. Solving a new street or tonight's street earns one. */
+    var hints by intPref("hints", STARTING_HINTS)
+        private set
+
+    fun spendHints(n: Int): Boolean {
+        if (hints < n) return false
+        hints -= n
+        return true
+    }
+
+    sealed interface Redeem {
+        data class Added(val hints: Int) : Redeem
+        data object AlreadyUsed : Redeem
+        data object Invalid : Redeem
+    }
+
+    /** Each code works once on this device. */
+    fun redeem(code: String): Redeem {
+        val digest = HintCodes.check(code) ?: return Redeem.Invalid
+        val used = store.getString(KEY_REDEEMED, "").split(',').filter { it.isNotEmpty() }
+        if (digest in used) return Redeem.AlreadyUsed
+        store.putString(KEY_REDEEMED, (used + digest).joinToString(","))
+        hints += HintCodes.HINTS_PER_CODE
+        return Redeem.Added(HintCodes.HINTS_PER_CODE)
+    }
 
     /** The street the player last opened, so Continue returns to it. */
     var lastLevel by intPref("lastLevel", 0)
@@ -53,6 +83,7 @@ class Progress(private val store: Store = openStore()) {
     }
 
     fun recordSolve(level: Int, taps: Int) {
+        if (level !in solved) hints += 1
         solved = solved + level
         store.putString("taps_$level", "")
         store.putString(KEY_SOLVED, solved.sorted().joinToString(","))
@@ -63,6 +94,7 @@ class Progress(private val store: Store = openStore()) {
     fun dailyResult(date: String): Int? = store.getIntOrNull("daily_$date")
     fun recordDaily(date: String, taps: Int) {
         val b = dailyResult(date)
+        if (b == null) hints += 1
         if (b == null || taps < b) store.putInt("daily_$date", taps)
     }
 
@@ -95,6 +127,8 @@ class Progress(private val store: Store = openStore()) {
 
     private companion object {
         const val KEY_SOLVED = "solved"
+        const val KEY_REDEEMED = "redeemed"
+        const val STARTING_HINTS = 10
 
         /**
          * Platform storage, or memory when it is unavailable (for example web storage
