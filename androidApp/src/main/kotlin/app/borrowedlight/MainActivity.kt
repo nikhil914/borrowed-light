@@ -3,7 +3,7 @@ package app.borrowedlight
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import app.borrowedlight.ui.App
@@ -17,19 +17,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        // Back walks the game's own screens first. It asks before leaving an unfinished
-        // street, and before leaving the app from Home.
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (!navigator.systemBack()) {
-                    isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
-                    isEnabled = true
-                }
-            }
-        })
         installHooks()
-        setContent { App(navigator = navigator) }
+        setContent {
+            // Back walks the game's own screens first. It asks before ending an unfinished
+            // street, and before leaving the app from Home. Registered from Compose so it
+            // sits above any handler the UI toolkit adds.
+            BackHandler { if (!navigator.systemBack()) finish() }
+            App(navigator = navigator)
+        }
     }
 
     override fun onDestroy() {
