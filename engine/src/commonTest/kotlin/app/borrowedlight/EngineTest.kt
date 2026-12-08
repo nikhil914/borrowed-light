@@ -59,9 +59,13 @@ class EngineTest {
         assertTrue(a.relightForced)
         assertTrue(a.greedyFails)
         assertEquals(2, a.shortest)
+        assertEquals(1, a.setbacks)
+        assertEquals(1, a.climb)
         val easy = Analyzer.analyze(parsePuzzle(listOf("###", "###")))
         assertFalse(easy.relightForced)
         assertFalse(easy.greedyFails)
+        assertEquals(0, easy.setbacks)
+        assertEquals(0, easy.climb)
     }
 
     @Test
