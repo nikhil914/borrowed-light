@@ -10,6 +10,18 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -225,6 +237,13 @@ fun App(startScreen: Screen = Screen.Home, navigator: Navigator? = null, forcedT
                 }
             } }
             nav.asking?.let { BackQuestion(it, nav.leaveLosesTaps, onAnswer = { yes -> nav.answer(yes) }) }
+            var updateLater by remember { mutableStateOf(false) }
+            val install = PlatformHooks.installUpdate
+            if (PlatformHooks.updateReady && install != null && !updateLater) {
+                Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.BottomCenter) {
+                    UpdateBar(onRestart = install, onLater = { updateLater = true })
+                }
+            }
         }
     }
 }
@@ -237,6 +256,33 @@ private fun screenTransition(reduced: Boolean, forward: Boolean, slide: Int): Co
     val exit = fadeOut(tween(Motion.SHORT, easing = Motion.exit)) +
         slideOutHorizontally(tween(Motion.SHORT, easing = Motion.exit)) { -dir * slide / 2 }
     return enter togetherWith exit
+}
+
+/** Shown once a new version has downloaded in the background. */
+@Composable
+private fun UpdateBar(onRestart: () -> Unit, onLater: () -> Unit) {
+    val street = LocalStreet.current
+    Row(
+        Modifier
+            .padding(Space.l)
+            .widthIn(max = 480.dp)
+            .fillMaxWidth()
+            .background(street.surfaceRaised, MaterialTheme.shapes.medium)
+            .border(1.dp, street.outline, MaterialTheme.shapes.medium)
+            .padding(start = Space.l, end = Space.xs)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "A new version is ready.",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f).padding(vertical = Space.m),
+        )
+        TextButton(onClick = onLater, modifier = Modifier.heightIn(min = Space.touch)) {
+            Text("Later", color = street.textDim)
+        }
+        TextButton(onClick = onRestart, modifier = Modifier.heightIn(min = Space.touch)) { Text("Restart") }
+    }
 }
 
 @Composable
