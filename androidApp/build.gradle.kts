@@ -28,15 +28,20 @@ val keystorePath = releaseSetting("keystore")
 
 android {
     namespace = "app.borrowedlight"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
+    compileSdk {
+        // Compose 1.13 libraries require the 37.1+ platform.
+        version = release(libs.versions.android.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+        }
+    }
 
     defaultConfig {
         applicationId = "app.borrowedlight"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         // Bump both for every Play upload. Play rejects a versionCode it has already seen.
-        versionCode = 6
-        versionName = "1.3.1"
+        versionCode = 7
+        versionName = "1.3.2"
     }
     signingConfigs {
         if (keystorePath != null) {

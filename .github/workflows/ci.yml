@@ -37,13 +37,13 @@ jobs:
         run: ./gradlew :androidApp:assembleDebug --stacktrace
 
       - name: Upload Android APK
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: borrowed-light-android-debug
           path: androidApp/build/outputs/apk/debug/*.apk
 
       - name: Upload web build
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: borrowed-light-web
           path: webApp/build/dist/wasmJs/productionExecutable/
@@ -63,13 +63,13 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           name: borrowed-light-web
           path: site
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: '24'
       - name: Take screenshots
         run: |
           cd .github/scripts

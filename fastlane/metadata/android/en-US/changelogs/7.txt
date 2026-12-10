@@ -1,0 +1,1 @@
+• Rebuilt on the newest Android release and its latest UI toolkit, so Borrowed Light stays fast and steady on new phones.
