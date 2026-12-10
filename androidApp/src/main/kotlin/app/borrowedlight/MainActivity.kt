@@ -13,11 +13,14 @@ import com.google.android.play.core.review.ReviewManagerFactory
 
 class MainActivity : ComponentActivity() {
     private val navigator = Navigator(onExit = { finish() })
+    private val updates = PlayUpdates(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         installHooks()
+        // Rotation and theme changes recreate the activity; only a fresh launch asks Play.
+        updates.start(checkForUpdate = savedInstanceState == null)
         setContent {
             // Back walks the game's own screens first. It asks before ending an unfinished
             // street, and before leaving the app from Home. Registered from Compose so it
@@ -27,7 +30,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        updates.resume()
+    }
+
     override fun onDestroy() {
+        updates.stop()
         PlatformHooks.share = null
         PlatformHooks.requestReview = null
         super.onDestroy()

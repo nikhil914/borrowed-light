@@ -1,5 +1,8 @@
 package app.borrowedlight.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import app.borrowedlight.game.Progress
 
 /**
@@ -12,6 +15,12 @@ object PlatformHooks {
 
     /** Shows the store's own rating sheet. The store decides whether it actually appears. */
     var requestReview: (() -> Unit)? = null
+
+    /** Set once a newer version has downloaded from the store and only needs a restart. */
+    var updateReady by mutableStateOf(false)
+
+    /** Installs the downloaded version. The store restarts the game. */
+    var installUpdate: (() -> Unit)? = null
 }
 
 /** Streets solved before the review sheet may be offered. */

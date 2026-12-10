@@ -149,5 +149,6 @@ jobs:
           releaseName: ${{ steps.version.outputs.name }}
           track: internal
           status: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
+          inAppUpdatePriority: ${{ vars.PLAY_UPDATE_PRIORITY || 0 }}
           mappingFile: androidApp/build/outputs/mapping/release/mapping.txt
           whatsNewDirectory: ${{ runner.temp }}/whatsnew

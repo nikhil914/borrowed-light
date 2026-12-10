@@ -65,6 +65,18 @@ ticked. The bundle must still carry a `versionCode` Play hasn't seen.
 
 Commits that only change workflows or docs should include `[skip ci]` in the message to save Actions minutes.
 
+### In-app updates
+
+On launch the game asks Google Play whether a newer version is out. A normal release (priority below 4)
+is offered once per version as a background download, and a "Restart" bar appears when it is ready. A
+release uploaded with priority 4 or 5 opens Play's full-screen update instead, at every launch until the
+player updates. Play only lets the priority be set when the release is created, so set
+`PLAY_UPDATE_PRIORITY` before the push that uploads it, and clear it afterwards. Use 4 or 5 only for a
+release that fixes something broken.
+
+To try it: install a build from the internal testing link, upload a higher `versionCode` to the same track,
+then reopen the installed app. Internal app sharing also works and shows the prompt without waiting.
+
 Pushing a `v*` tag by hand also works; it must match `versionName`.
 
 ## Play upload setup
@@ -80,6 +92,7 @@ Repository variables (Settings > Secrets and variables > Actions > Variables):
 | `GCP_WORKLOAD_IDENTITY_PROVIDER` | `projects/874414672628/locations/global/workloadIdentityPools/github/providers/borrowed-light` |
 | `PLAY_SERVICE_ACCOUNT` | `play-upload@micromind-516917.iam.gserviceaccount.com` |
 | `PLAY_RELEASE_STATUS` | optional; `draft` until the app has been rolled out on any track, otherwise leave unset (`completed`) |
+| `PLAY_UPDATE_PRIORITY` | optional; in-app update priority `0`-`5` for the next upload, see below |
 
 If either of the first two is empty, the workflow skips the Play upload.
 
@@ -88,6 +101,18 @@ Also needed:
 - Play Console > Users and permissions > the service account > App permissions: Borrowed Light, with
   "Release apps to testing tracks".
 - One bundle uploaded by hand in Play Console first, signed with the same upload key as the `RELEASE_*` secrets.
+
+### In-app updates
+
+On launch the game asks Google Play whether a newer version is out. A normal release (priority below 4)
+is offered once per version as a background download, and a "Restart" bar appears when it is ready. A
+release uploaded with priority 4 or 5 opens Play's full-screen update instead, at every launch until the
+player updates. Play only lets the priority be set when the release is created, so set
+`PLAY_UPDATE_PRIORITY` before the push that uploads it, and clear it afterwards. Use 4 or 5 only for a
+release that fixes something broken.
+
+To try it: install a build from the internal testing link, upload a higher `versionCode` to the same track,
+then reopen the installed app. Internal app sharing also works and shows the prompt without waiting.
 
 Pushing a `v*` tag by hand also works; it must match `versionName`.
 
