@@ -28,7 +28,12 @@ val keystorePath = releaseSetting("keystore")
 
 android {
     namespace = "app.borrowedlight"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
+    compileSdk {
+        // Compose 1.13 libraries require the 37.1+ platform.
+        version = release(libs.versions.android.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+        }
+    }
 
     defaultConfig {
         applicationId = "app.borrowedlight"
