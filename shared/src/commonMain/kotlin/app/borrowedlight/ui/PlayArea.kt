@@ -345,6 +345,7 @@ fun PlayArea(
                 if (progress.spendHints(Hints.COST)) {
                     feedback.click()
                     session.hintTier = tier
+                    onChanged()
                 }
                 hintMenu = false
             },

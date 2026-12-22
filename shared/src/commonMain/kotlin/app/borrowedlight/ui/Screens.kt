@@ -115,18 +115,20 @@ fun LevelScreen(
 private const val REVIEW_DELAY_MS = 1600L
 
 /**
- * Tonight's street, or a past night's from the archive when [date] is before today.
+ * Tonight's street, or a past night's from the archive when [pastDate] is given.
  * Only tonight's solve counts for the streak.
  */
 @Composable
 fun DailyScreen(
     progress: Progress,
     onBack: () -> Unit,
-    date: LocalDate = Daily.today(),
+    pastDate: LocalDate? = null,
     backLabel: String = "Home",
     onArchive: (() -> Unit)? = null,
 ) {
     val today = remember { Daily.today() }
+    // Fixed when the screen opens, so a street still being played at midnight stays on screen.
+    val date = pastDate ?: today
     val live = date == today
     val title = if (live) "Tonight · $date" else "Archive · $date"
     var made by remember(date) { mutableStateOf<Triple<Puzzle, Analysis, Daily.Spec>?>(null) }
@@ -151,7 +153,14 @@ fun DailyScreen(
     }
     val (puzzle, _, spec) = m
     var attempt by remember { mutableStateOf(0) }
-    val session = remember(puzzle, attempt) { GameSession(puzzle) }
+    val session = remember(puzzle, attempt) {
+        GameSession(puzzle).also { s ->
+            progress.nightInProgress(date.toString())?.let { saved ->
+                s.restore(saved.taps)
+                s.hintTier = saved.hintTier
+            }
+        }
+    }
     val scope = rememberCoroutineScope()
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
@@ -175,6 +184,9 @@ fun DailyScreen(
             if (shouldAskForReview(progress, session.hintTier, session.taps, session.shortest)) {
                 scope.launch { delay(REVIEW_DELAY_MS); askForReview(progress) }
             }
+        },
+        onChanged = {
+            if (!session.solved) progress.saveNightInProgress(date.toString(), session.tapOrder, session.hintTier)
         },
         topTrailing = archiveButton,
     ) {
