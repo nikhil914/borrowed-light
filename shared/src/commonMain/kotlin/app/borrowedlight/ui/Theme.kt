@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.borrowedlight.levels.Keepsake
 
 /**
  * Lanterns along a street at closing time. One palette per mode; every colour the UI
@@ -133,6 +134,13 @@ fun streetColors(dark: Boolean, highContrast: Boolean): StreetColors = when {
     else -> DayStreet
 }
 
+/** The same street with its lanterns in a keepsake colour. High contrast keeps its own. */
+fun StreetColors.withLanterns(keepsake: Keepsake?, highContrast: Boolean): StreetColors {
+    if (keepsake == null || highContrast) return this
+    val c = Color(if (isDark) keepsake.night else keepsake.day)
+    return copy(lampLit = c, lampGlow = c)
+}
+
 /** Spacing grid: multiples of 4dp. */
 object Space {
     val xs = 4.dp
@@ -177,6 +185,8 @@ object Motion {
 /** True when the player or the device asked for less motion. */
 val LocalReducedMotion = staticCompositionLocalOf { false }
 
+/** Colours for drawing boards, which may use a keepsake lantern colour. */
+val LocalBoardStreet = staticCompositionLocalOf { NightStreet }
 val LocalStreet = staticCompositionLocalOf { NightStreet }
 
 private val TypeScale = Typography(
@@ -204,6 +214,7 @@ fun BorrowedLightTheme(
     colors: StreetColors,
     reducedMotion: Boolean = false,
     textScale: Float = 1f,
+    boardColors: StreetColors = colors,
     content: @Composable () -> Unit,
 ) {
     val scheme = if (colors.isDark) {
@@ -259,6 +270,7 @@ fun BorrowedLightTheme(
     MaterialTheme(colorScheme = scheme, typography = TypeScale, shapes = ShapeScale) {
         CompositionLocalProvider(
             LocalStreet provides colors,
+            LocalBoardStreet provides boardColors,
             LocalReducedMotion provides reducedMotion,
             LocalDensity provides Density(density.density, density.fontScale * textScale),
             content = content,

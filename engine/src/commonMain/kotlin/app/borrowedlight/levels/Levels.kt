@@ -1,6 +1,7 @@
 package app.borrowedlight.levels
 
 import app.borrowedlight.engine.Puzzle
+import app.borrowedlight.engine.Solver
 import app.borrowedlight.engine.parsePuzzle
 
 data class Chapter(val name: String, val blurb: String)
@@ -17,6 +18,12 @@ data class Level(
     val rows: List<String>,
 ) {
     val puzzle: Puzzle by lazy { parsePuzzle(rows) }
+
+    /** Taps in the shortest answer. */
+    val shortest: Int by lazy { Solver.minimalSolutions(puzzle.board.effects, puzzle.start)!!.first().countOneBits() }
+
+    /** Early streets teach the rule; the dimmest route joins once that is familiar. */
+    val hasDimmest: Boolean get() = number >= Levels.DIMMEST_FROM
 }
 
 object Levels {
@@ -180,4 +187,9 @@ object Levels {
 
     /** Levels unlock in a window, so a stuck player can always try another. */
     const val UNLOCK_WINDOW = 3
+
+    /** The first street that also asks for the dimmest route. */
+    const val DIMMEST_FROM = 17
+
+    fun inChapter(chapter: Chapter): List<Level> = all.filter { it.chapter == chapter }
 }

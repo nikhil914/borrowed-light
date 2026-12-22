@@ -50,9 +50,14 @@ two answers of different lengths in L16 and in every Canal street (L51-60).
 - Tapped lanterns carry a chalk mark. Tapping again takes the tap back.
 - The bridge lantern reaches all eight neighbours and joins the two halves. The
   self-lighting lantern in the finale is the one switch that controls itself.
+- The first hint is free; the other two are counted.
 - After a solve the game shows the shortest answer. There is no par gate.
 - Tonight's street: one seeded puzzle per local date with a spoiler-free share card.
 - Workshop: paint a street and see live solvability, answer count and difficulty signals.
 - Accessibility: lit/dark use shape as well as colour, screen-reader labels and a live
   status line, full keyboard play (arrows, Space, U, R, H), reduced motion and high contrast.
-- Lend only what you have: a post-game rule where only lit lanterns can be tapped.
+- Lend only what you have: a post-game rule where only lit lanterns can be tapped. A tapped
+  lantern stays lit, so the goal is to leave one burning (two on Narrowboat).
+- Dimmest route: from street 17 and on nightly streets, a second goal for the order of the taps.
+  Finish in the shortest answer with the fewest lanterns lit at the brightest moment.
+- Finishing a chapter unlocks a lantern colour. Marks and colours never gate progress.

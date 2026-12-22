@@ -93,7 +93,7 @@ fun BoardView(
     modifier: Modifier = Modifier,
     describe: (Int) -> String = { "" },
 ) {
-    val street = LocalStreet.current
+    val street = LocalBoardStreet.current
     val motes = remember(board) { mutableStateListOf<Mote>() }
     LaunchedEffect(lastEvent?.seq) {
         val e = lastEvent ?: return@LaunchedEffect
@@ -205,7 +205,7 @@ private fun TileView(
     onHover: (Int, Boolean) -> Unit,
     description: String,
 ) {
-    val street = LocalStreet.current
+    val street = LocalBoardStreet.current
     val t = board.tiles[index]
     val lit = (look.lit shr index) and 1L == 1L
     // Neighbours change as the travelling light arrives.

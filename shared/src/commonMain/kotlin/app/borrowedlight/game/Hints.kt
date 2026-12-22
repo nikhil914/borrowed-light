@@ -30,8 +30,8 @@ object Hints {
         "Rings every tap that is left. Spoils the street.",
     )
 
-    /** Every hint opened costs this many from the player's hints. */
-    const val COST = 1
+    /** What opening a hint takes from the player's hints. The small hint is always free. */
+    fun cost(tier: Int): Int = if (tier <= 1) 0 else 1
 
     fun shadeName(shade: Int) = if (shade == 0) "pale" else "dark"
 

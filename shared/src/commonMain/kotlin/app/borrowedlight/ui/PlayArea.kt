@@ -65,6 +65,8 @@ import app.borrowedlight.game.Progress
 /**
  * The shared play screen: board, status line, hint ladder and controls.
  * [solvedPanel] slides up over the controls once the street is dark, so the board never moves.
+ * [askDimmest] compares the player's brightest moment with the dimmest route after the solve,
+ * and [showBrightest] counts it on the status line while they play.
  * [guideFirstTaps] makes the next useful lantern pulse, to teach the first street by doing.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -79,6 +81,8 @@ fun PlayArea(
     onSolved: () -> Unit,
     onChanged: () -> Unit = {},
     guideFirstTaps: Boolean = false,
+    askDimmest: Boolean = false,
+    showBrightest: Boolean = false,
     topTrailing: @Composable () -> Unit = {},
     solvedPanel: @Composable () -> Unit,
 ) {
@@ -89,7 +93,7 @@ fun PlayArea(
     val focus = remember { FocusRequester() }
     var hover by remember(session) { mutableIntStateOf(-1) }
     var cursor by remember(session) { mutableIntStateOf(-1) }
-    var announcement by remember(session) { mutableStateOf(statusLine(session)) }
+    var announcement by remember(session) { mutableStateOf(statusLine(session, showBrightest)) }
     var hintMenu by remember { mutableStateOf(false) }
     var showSplit by remember { mutableStateOf(progress.alwaysShowSplit) }
     var rejectTile by remember(session) { mutableIntStateOf(-1) }
@@ -123,14 +127,15 @@ fun PlayArea(
         }
         feedback.tap(board, e)
         val changed = e.toggled.countOneBits()
-        announcement = "Toggled $changed lantern${if (changed == 1) "" else "s"}. ${statusLine(session)}"
+        announcement = "Toggled $changed lantern${if (changed == 1) "" else "s"}. ${statusLine(session, showBrightest)}"
         if (!overshootCounted && session.shortest > 0 && session.taps >= 2 * session.shortest + 2) {
             overshootCounted = true
             failedAttempts++
         }
         if (session.solved) {
             feedback.win()
-            announcement = "Every light is out. The street sleeps."
+            val left = session.lit.countOneBits()
+            announcement = (if (left == 0) "Every light is out." else "${emberText(left)} still burning.") + " The street sleeps."
             onSolved()
         }
         onChanged()
@@ -139,7 +144,7 @@ fun PlayArea(
     fun undo() {
         val e = session.undo() ?: return
         feedback.undo(board, e)
-        announcement = "Undid a tap. ${statusLine(session)}"
+        announcement = "Undid a tap. ${statusLine(session, showBrightest)}"
         onChanged()
     }
 
@@ -149,7 +154,7 @@ fun PlayArea(
         overshootCounted = false
         session.reset()
         feedback.reset()
-        announcement = "Street restarted. ${statusLine(session)}"
+        announcement = "Street restarted. ${statusLine(session, showBrightest)}"
         onChanged()
     }
 
@@ -209,9 +214,9 @@ fun PlayArea(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = Space.xl),
                 )
             }
-            if (session.litOnly) {
+            session.embers?.let { embers ->
                 Text(
-                    "Lend only what you have: only lit lanterns can be tapped.", color = street.mark,
+                    "Only lit lanterns can be tapped. Leave ${emberText(embers).lowercase()} burning.", color = street.mark,
                     style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(top = Space.xs),
                 )
@@ -240,7 +245,7 @@ fun PlayArea(
             // Short and always one line, so it never pushes the board around. Screen readers
             // hear the fuller announcement.
             Text(
-                statusLine(session),
+                statusLine(session, showBrightest),
                 color = street.textDim,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
@@ -326,10 +331,11 @@ fun PlayArea(
                     Modifier.fillMaxWidth().padding(Space.l).verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text("The street sleeps.", style = MaterialTheme.typography.titleLarge, color = street.lampLit,
+                    val left = session.lit.countOneBits()
+                    Text(if (left == 0 || !session.solved) "The street sleeps." else "${emberText(left)} left to keep watch.", style = MaterialTheme.typography.titleLarge, color = street.lampLit,
                         modifier = Modifier.semantics { heading() })
                     Spacer(Modifier.height(Space.s))
-                    solveSummary(session).forEach { Text(it, textAlign = TextAlign.Center) }
+                    solveSummary(session, askDimmest).forEach { Text(it, textAlign = TextAlign.Center) }
                     Spacer(Modifier.height(Space.m))
                     solvedPanel()
                 }
@@ -342,7 +348,7 @@ fun PlayArea(
             current = session.hintTier,
             left = progress.hints,
             onPick = { tier ->
-                if (progress.spendHints(Hints.COST)) {
+                if (progress.spendHints(Hints.cost(tier))) {
                     feedback.click()
                     session.hintTier = tier
                     onChanged()
@@ -364,19 +370,19 @@ private fun HintMenu(current: Int, left: Int, onPick: (Int) -> Unit, onDismiss: 
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
                 Text(
-                    if (left > 0) "You have $left hint${if (left == 1) "" else "s"}. Each one costs ${Hints.COST}."
-                    else "No hints left. Put a new street to sleep to earn one.",
+                    if (left > 0) "The small hint is free. The others cost 1 each, and you have $left."
+                    else "The small hint is free. For the others, put a new street to sleep to earn a hint.",
                     color = street.textDim,
                 )
                 for (tier in 1..Hints.MAX_TIER) {
                     val shown = tier <= current
                     OutlinedButton(
                         onClick = { onPick(tier) },
-                        enabled = !shown && left >= Hints.COST,
+                        enabled = !shown && left >= Hints.cost(tier),
                         modifier = Modifier.fillMaxWidth().heightIn(min = Space.touch),
                     ) {
                         Column(Modifier.fillMaxWidth().padding(vertical = Space.xs)) {
-                            Text(Hints.tierNames[tier] + if (shown) " · showing" else "", style = MaterialTheme.typography.titleSmall)
+                            Text(Hints.tierNames[tier] + if (shown) " · showing" else if (Hints.cost(tier) == 0) " · free" else "", style = MaterialTheme.typography.titleSmall)
                             Text(Hints.tierDetails[tier], style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -387,9 +393,12 @@ private fun HintMenu(current: Int, left: Int, onPick: (Int) -> Unit, onDismiss: 
     )
 }
 
-private fun statusLine(s: GameSession): String {
+private fun emberText(n: Int): String = if (n == 1) "One lantern" else "Two lanterns"
+
+private fun statusLine(s: GameSession, brightest: Boolean): String {
     val lit = s.lit.countOneBits()
-    return "$lit still lit · ${s.taps} tap${if (s.taps == 1) "" else "s"}"
+    val line = "$lit still lit · ${s.taps} tap${if (s.taps == 1) "" else "s"}"
+    return if (brightest) "$line · brightest ${s.brightest}" else line
 }
 
 private fun describeTile(s: GameSession, i: Int): String {
@@ -403,9 +412,11 @@ private fun describeTile(s: GameSession, i: Int): String {
 }
 
 /** Shown after the solve: the optimum, never a par gate. */
-fun solveSummary(s: GameSession): List<String> {
+fun solveSummary(s: GameSession, askDimmest: Boolean = false): List<String> {
     val lines = mutableListOf<String>()
     val n = s.taps
+    // The shortest answer is worked out for a fully dark street, so it says nothing here.
+    if (s.litOnly) return listOf("Done in $n taps, lending only what you had.")
     val m = s.shortest
     lines += "Solved in $n tap${if (n == 1) "" else "s"}. The shortest is $m."
     when {
@@ -414,11 +425,21 @@ fun solveSummary(s: GameSession): List<String> {
         else -> lines += "This street has more than one answer. Another one is shorter."
     }
     val setbacks = s.setbacks.count { it }
-    if (setbacks > 0) {
+    val dimmest = if (askDimmest) s.dimmest else null
+    if (dimmest != null) {
+        lines += dimmestLine(s, dimmest)
+    } else if (setbacks > 0) {
         lines += "You relit lanterns $setbacks time${if (setbacks == 1) "" else "s"} on the way. Sometimes that is the only way down."
     }
     if (s.hintTier > 0) lines += "Hints used: ${s.hintTier} of ${Hints.MAX_TIER}."
     return lines
+}
+
+private fun dimmestLine(s: GameSession, dimmest: Int): String = when {
+    s.tookDimmestRoute -> "You took the dimmest route: never more than ${s.brightest} lit."
+    s.brightest <= dimmest -> "Never more than ${s.brightest} lit. Do it in ${s.shortest} taps for the dimmest route."
+    s.taps == s.shortest -> "Your brightest moment was ${s.brightest} lit. The same taps in a better order never pass $dimmest."
+    else -> "Your brightest moment was ${s.brightest} lit. The dimmest route never passes $dimmest."
 }
 
 @Composable

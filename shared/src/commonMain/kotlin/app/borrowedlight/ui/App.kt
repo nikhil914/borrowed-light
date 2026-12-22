@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import app.borrowedlight.engine.Puzzle
 import app.borrowedlight.game.Progress
+import app.borrowedlight.levels.Keepsakes
 import app.borrowedlight.levels.Levels
 import kotlinx.datetime.LocalDate
 
@@ -187,9 +188,10 @@ fun App(startScreen: Screen = Screen.Home, navigator: Navigator? = null, forcedT
         else -> isSystemInDarkTheme()
     }
     val colors = streetColors(dark, progress.highContrast)
+    val boardColors = colors.withLanterns(Keepsakes.byId(progress.lanternId), progress.highContrast)
     val reduced = progress.reducedMotion || systemReducedMotion()
 
-    BorrowedLightTheme(colors, reducedMotion = reduced, textScale = progress.textScalePercent / 100f) {
+    BorrowedLightTheme(colors, reducedMotion = reduced, textScale = progress.textScalePercent / 100f, boardColors = boardColors) {
         Surface(
             Modifier.fillMaxSize().onKeyEvent { ev ->
                 // Escape backs out of any screen that did not use the key itself.

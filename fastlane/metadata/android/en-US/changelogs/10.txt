@@ -1,0 +1,5 @@
+• New goal from street 17 and on nightly streets: take the dimmest route, with as few lanterns lit as possible on the way.
+• Solved streets now show marks for the shortest answer and the dimmest route.
+• Put a whole chapter to sleep to keep its lantern colour. Pick one in Settings.
+• The small hint is now always free.
+• "Lend only what you have" has a new goal you can reach: leave one lantern burning.
