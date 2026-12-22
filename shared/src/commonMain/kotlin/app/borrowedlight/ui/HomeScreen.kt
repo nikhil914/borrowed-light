@@ -70,8 +70,12 @@ fun HomeScreen(progress: Progress, navigate: (Screen) -> Unit) {
         OutlinedButton(onClick = { go(Screen.LevelSelect) }, modifier = w) { Text("Streets · $solved of ${Levels.all.size}") }
         Spacer(Modifier.height(Space.m))
         val streak = remember(progress.dailyVersion) { progress.streak(Daily.today()).current }
+        val nightHalfDone = remember(progress.dailyVersion) {
+            progress.nightInProgress(Daily.today().toString())?.taps?.isNotEmpty() == true
+        }
         OutlinedButton(onClick = { go(Screen.Daily) }, modifier = w) {
-            Text(if (streak >= 2) "Tonight's street · streak $streak" else "Tonight's street")
+            val label = if (nightHalfDone) "Finish tonight's street" else "Tonight's street"
+            Text(if (streak >= 2) "$label · streak $streak" else label)
         }
         Spacer(Modifier.height(Space.m))
         OutlinedButton(onClick = { go(Screen.Workshop) }, modifier = w) { Text("Workshop") }

@@ -71,9 +71,29 @@ await key('ArrowRight'); await key('Space'); await key('r');
 await key('Space'); await key('r', 800);
 await page.screenshot({ path: `${out}/play-stuck-nudge.png` });
 
-// A locked street explains itself instead of doing nothing. Fresh progress first, so
-// street 4 is still locked.
-await page.evaluate(() => localStorage.clear());
+// Tonight's street keeps its taps when left, and stays on screen when midnight passes.
+// 2026-12-21 is a 3x4 whose answer is (0,1) (0,2) (2,1) (2,2).
+await page.close();
+const night = await browser.newContext({ viewport: { width: 480, height: 880 }, timezoneId: 'UTC' });
+page = await night.newPage();
+await page.clock.setFixedTime(new Date('2026-12-21T23:58:00Z'));
+await open('daily');
+await page.mouse.click(240, 60);
+for (const k of ['Space', 'ArrowRight', 'Space', 'ArrowRight', 'Space']) await key(k);
+await open('home');
+await page.screenshot({ path: `${out}/home-night-half-done.png` });
+await open('daily');
+await page.screenshot({ path: `${out}/daily-resumed.png` });
+await page.mouse.click(240, 60);
+for (const k of ['Space', 'ArrowRight', 'ArrowDown', 'ArrowDown', 'Space', 'ArrowRight']) await key(k);
+await page.clock.setFixedTime(new Date('2026-12-22T00:01:00Z'));
+await key('Space', 2500);
+await page.screenshot({ path: `${out}/daily-past-midnight.png` });
+await night.close();
+page = await newPage();
+
+// A locked street explains itself instead of doing nothing. The new page starts with fresh
+// progress, so street 4 is still locked.
 await open('streets');
 await page.mouse.click(68, 310);
 await page.waitForTimeout(600);

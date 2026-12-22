@@ -93,6 +93,21 @@ class Progress(private val store: Store = openStore()) {
         lastLevel = level
     }
 
+    /** A night's street left half-done: its taps in order and the highest hint opened. */
+    data class NightInProgress(val taps: List<Int>, val hintTier: Int)
+
+    fun nightInProgress(date: String): NightInProgress? {
+        val saved = store.getString("night_$date", "")
+        if (saved.isEmpty()) return null
+        val taps = saved.substringAfter(':').split(',').mapNotNull { it.toIntOrNull() }
+        return NightInProgress(taps, saved.substringBefore(':').toIntOrNull() ?: 0)
+    }
+
+    fun saveNightInProgress(date: String, taps: List<Int>, hintTier: Int) {
+        val untouched = taps.isEmpty() && hintTier == 0
+        store.putString("night_$date", if (untouched) "" else "$hintTier:${taps.joinToString(",")}")
+    }
+
     fun recordSolve(level: Int, taps: Int) {
         if (level !in solved) hints += 1
         solved = solved + level
@@ -115,6 +130,7 @@ class Progress(private val store: Store = openStore()) {
         val b = store.getIntOrNull(key)
         if (dailyResult(date) == null) hints += 1
         if (b == null || taps < b) store.putInt(key, taps)
+        store.putString("night_$date", "")
         dailyVersion++
     }
 

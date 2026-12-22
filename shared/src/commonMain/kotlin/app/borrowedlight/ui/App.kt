@@ -140,8 +140,8 @@ class Navigator(start: Screen = Screen.Home, private val onExit: (() -> Unit)? =
      */
     var guard by mutableStateOf<Any?>(null)
 
-    /** Whether leaving the current street drops its taps (only numbered streets are saved). */
-    val leaveLosesTaps: Boolean get() = current !is Screen.Play
+    /** Whether leaving the current street drops its taps (workshop streets are not saved). */
+    val leaveLosesTaps: Boolean get() = current is Screen.PlayCustom
 
     /**
      * The device back button or gesture, and Escape. Asks before leaving an unsolved
@@ -224,7 +224,7 @@ fun App(startScreen: Screen = Screen.Home, navigator: Navigator? = null, forcedT
                         )
                         Screen.Daily -> DailyScreen(progress, onBack = { nav.back() }, onArchive = { nav.push(Screen.DailyArchive) })
                         Screen.DailyArchive -> DailyArchiveScreen(progress, onBack = { nav.back() }, backLabel = nav.backLabel, onPlay = { nav.push(Screen.DailyPast(it)) })
-                        is Screen.DailyPast -> DailyScreen(progress, onBack = { nav.back() }, date = s.date, backLabel = nav.backLabel)
+                        is Screen.DailyPast -> DailyScreen(progress, onBack = { nav.back() }, pastDate = s.date, backLabel = nav.backLabel)
                         Screen.Workshop -> WorkshopScreen(
                             state = workshop,
                             progress = progress,

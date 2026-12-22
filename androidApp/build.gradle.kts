@@ -42,8 +42,8 @@ android {
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         // Bump both for every Play upload. Play rejects a versionCode it has already seen.
-        versionCode = 8
-        versionName = "1.3.3"
+        versionCode = 9
+        versionName = "1.4.0"
     }
     signingConfigs {
         if (keystorePath != null) {
