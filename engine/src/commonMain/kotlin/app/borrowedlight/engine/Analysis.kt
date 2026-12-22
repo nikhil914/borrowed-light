@@ -100,6 +100,17 @@ object Analyzer {
         return rises[n - 1] to peaks[n - 1]
     }
 
+    /**
+     * The dimmest route: the fewest lanterns that must be lit at the brightest moment, over
+     * every order of every shortest answer. Null when unsolvable or past [MAX_ORDER_TAPS].
+     */
+    fun dimmestPeak(puzzle: Puzzle): Int? {
+        val e = puzzle.board.effects
+        val mins = Solver.minimalSolutions(e, puzzle.start) ?: return null
+        if (mins.first().bitCount() > MAX_ORDER_TAPS) return null
+        return puzzle.start.bitCount() + mins.minOf { orderCost(e, puzzle.start, it).second }
+    }
+
     /** Is there an order of [solution]'s taps in which the light count never rises? */
     fun monotoneOrderExists(effects: LongArray, lights: Long, solution: Long): Boolean {
         val clicks = buildList { solution.forEachBit { add(it) } }

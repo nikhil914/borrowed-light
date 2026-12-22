@@ -24,8 +24,8 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: Engine and level tests
-        run: ./gradlew :engine:jvmTest --stacktrace
+      - name: Engine, level and game state tests
+        run: ./gradlew :engine:jvmTest :shared:jvmTest --stacktrace
 
       - name: Desktop
         run: ./gradlew :desktopApp:jar --stacktrace

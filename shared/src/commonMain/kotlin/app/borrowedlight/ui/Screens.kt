@@ -1,5 +1,7 @@
 package app.borrowedlight.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +17,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -39,6 +43,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -46,10 +51,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import app.borrowedlight.engine.Analysis
+import app.borrowedlight.engine.LendRule
 import app.borrowedlight.engine.Puzzle
 import app.borrowedlight.game.Daily
 import app.borrowedlight.game.GameSession
 import app.borrowedlight.game.Progress
+import app.borrowedlight.levels.Chapter
+import app.borrowedlight.levels.Keepsakes
 import app.borrowedlight.levels.Levels
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -67,23 +75,34 @@ fun LevelScreen(
     onAllStreets: () -> Unit,
 ) {
     val l = Levels.all[level - 1]
-    val litOnly = progress.litOnly && progress.allSolved
+    val lend = progress.litOnly && progress.allSolved
+    val embers = remember(level, lend) { if (lend) LendRule.embers(l.puzzle) else null }
+    val litOnly = embers != null
     var attempt by remember(level) { mutableStateOf(0) }
     val feedback = rememberFeedback(progress)
     val scope = rememberCoroutineScope()
-    val session = remember(level, litOnly, attempt) {
-        GameSession(l.puzzle, litOnly).also { if (!litOnly) it.restore(progress.inProgress(level)) }
+    val session = remember(level, embers, attempt) {
+        GameSession(l.puzzle, embers).also { if (!litOnly) it.restore(progress.inProgress(level)) }
     }
+    var ending by remember(level) { mutableStateOf<Chapter?>(null) }
+    // The dimmest route is a reason to come back, so it stays quiet until the street is solved once.
+    val replay = remember(session) { level in progress.solved }
+    val chaseDimmest = remember(session) { replay && l.hasDimmest && !litOnly && !progress.hasDimmest(level) }
     PlayArea(
         session = session,
         progress = progress,
         title = "${l.number} · ${l.title}",
-        subtitle = l.caption,
+        subtitle = when {
+            litOnly -> null
+            lend -> "Only one light here already, so the usual rule applies."
+            chaseDimmest -> session.dimmest?.let { "Dimmest route: ${session.shortest} taps, never more than $it lit." } ?: l.caption
+            else -> l.caption
+        },
         onBack = onBack,
         backLabel = backLabel,
         onSolved = {
             if (!litOnly) {
-                progress.recordSolve(l.number, session.taps)
+                ending = progress.recordSolve(l.number, session.taps, l.hasDimmest && session.tookDimmestRoute)
                 if (shouldAskForReview(progress, session.hintTier, session.taps, session.shortest)) {
                     scope.launch { delay(REVIEW_DELAY_MS); askForReview(progress) }
                 }
@@ -91,9 +110,14 @@ fun LevelScreen(
         },
         onChanged = { if (!litOnly && !session.solved) progress.saveInProgress(level, session.tapOrder) },
         guideFirstTaps = level == 1 && !litOnly,
+        askDimmest = l.hasDimmest && !litOnly,
+        showBrightest = replay && l.hasDimmest && !litOnly,
     ) {
+        ending?.let { chapter ->
+            ChapterEnding(chapter, progress, onKeep = { feedback.click(); progress.lanternId = Keepsakes.of(chapter).id })
+        }
         SolvedButtons {
-            OutlinedButton(onClick = { feedback.click(); attempt++ }, modifier = Modifier.heightIn(min = Space.touch)) { Text("Again") }
+            OutlinedButton(onClick = { feedback.click(); ending = null; attempt++ }, modifier = Modifier.heightIn(min = Space.touch)) { Text("Again") }
             if (level < Levels.all.size) {
                 Button(onClick = { feedback.click(); onNext(level + 1) }, modifier = Modifier.heightIn(min = Space.touch)) { Text("Next street") }
             } else {
@@ -189,6 +213,8 @@ fun DailyScreen(
             if (!session.solved) progress.saveNightInProgress(date.toString(), session.tapOrder, session.hintTier)
         },
         topTrailing = archiveButton,
+        askDimmest = true,
+        showBrightest = previous != null,
     ) {
         val share = PlatformHooks.share
         SolvedButtons {
@@ -197,6 +223,7 @@ fun DailyScreen(
                 onClick = {
                     val text = Daily.shareText(
                         date, spec, session.taps, session.shortest, session.setbacks.toList(), session.hintTier,
+                        session.brightest, session.dimmest,
                         streak = progress.streak(today).current, archive = !live,
                     )
                     if (share != null) share(text) else {
@@ -262,6 +289,7 @@ fun SettingsScreen(progress: Progress, onBack: () -> Unit) {
             ChoiceRow(
                 "Text size", listOf("100" to "Default", "115" to "Large", "130" to "Larger"), progress.textScalePercent.toString(),
             ) { feedback.click(); progress.textScalePercent = it.toInt() }
+            LanternRow(progress) { feedback.click(); progress.lanternId = it }
             SettingRow("High contrast", "Stronger colours and outlines.", progress.highContrast) { progress.highContrast = it; feedback.toggle(it) }
             SettingRow("Always show shades", "Start every street with the two cobble shades marked.", progress.alwaysShowSplit) { progress.alwaysShowSplit = it; feedback.toggle(it) }
             SectionTitle("Feel")
@@ -271,7 +299,7 @@ fun SettingsScreen(progress: Progress, onBack: () -> Unit) {
             SectionTitle("Rules")
             SettingRow(
                 "Lend only what you have",
-                if (progress.allSolved) "Only lit lanterns can be tapped, so order matters. Hints are off."
+                if (progress.allSolved) "Only lit lanterns can be tapped, so order matters. Leave one burning. Hints are off."
                 else "Put all ${Levels.all.size} streets to sleep to unlock this rule.",
                 progress.litOnly,
                 enabled = progress.allSolved,
@@ -284,7 +312,7 @@ fun SettingsScreen(progress: Progress, onBack: () -> Unit) {
             ) {
                 Column(Modifier.weight(1f).padding(end = Space.m)) {
                     Text("You have ${progress.hints} hint${if (progress.hints == 1) "" else "s"}", style = MaterialTheme.typography.titleMedium)
-                    Text("Every new street or night you solve earns one.", color = LocalStreet.current.textDim, style = MaterialTheme.typography.bodySmall)
+                    Text("The small hint is free. Every new street or night you solve earns one more.", color = LocalStreet.current.textDim, style = MaterialTheme.typography.bodySmall)
                 }
                 TextButton(onClick = { feedback.click(); redeeming = true }, modifier = Modifier.heightIn(min = Space.touch)) { Text("Enter code") }
             }
@@ -347,6 +375,46 @@ private fun ChoiceRow(title: String, options: List<Pair<String, String>>, select
                     selected = selected == value,
                     onClick = { onSelect(value) },
                     label = { Text(label) },
+                    modifier = Modifier.heightIn(min = Space.touch).semantics { role = Role.RadioButton },
+                )
+            }
+        }
+    }
+}
+
+/** Lantern colours kept from finished chapters. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LanternRow(progress: Progress, onSelect: (String) -> Unit) {
+    val street = LocalStreet.current
+    val base = streetColors(street.isDark, progress.highContrast)
+    val kept = progress.keepsakes
+    Column(Modifier.fillMaxWidth().padding(vertical = Space.s)) {
+        Text("Lantern colour", style = MaterialTheme.typography.titleMedium)
+        Text(
+            when {
+                progress.highContrast -> "High contrast uses its own lantern colour."
+                kept.size < Keepsakes.all.size -> "Put every street in a chapter to sleep to keep its colour."
+                else -> "You have kept every colour."
+            },
+            color = street.textDim, style = MaterialTheme.typography.bodySmall,
+        )
+        if (kept.isEmpty() || progress.highContrast) return@Column
+        FlowRow(
+            Modifier.selectableGroup().padding(top = Space.xs),
+            horizontalArrangement = Arrangement.spacedBy(Space.s),
+        ) {
+            val options = listOf(Triple("", "Amber", base.lampLit)) +
+                kept.map { Triple(it.id, it.name, Color(if (street.isDark) it.night else it.day)) }
+            options.forEach { (id, name, color) ->
+                FilterChip(
+                    selected = progress.lanternId == id,
+                    onClick = { onSelect(id) },
+                    label = { Text(name) },
+                    // Edged, so the dot still shows on a selected chip of the same colour.
+                    leadingIcon = {
+                        Box(Modifier.size(14.dp).background(color, CircleShape).border(1.dp, street.outline, CircleShape))
+                    },
                     modifier = Modifier.heightIn(min = Space.touch).semantics { role = Role.RadioButton },
                 )
             }

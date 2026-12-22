@@ -10,13 +10,15 @@ WHAT'S INSIDE
 • 70 logic puzzles in ten chapters, from two lanterns to whole districts
 • Odd-shaped streets with holes, corners and dead ends
 • Bridge lanterns that reach all eight ways, and one lantern that lights itself
+• Dimmest route: solve a street again with as few lanterns lit as possible along the way
+• Finish a chapter to keep its lantern colour
 • Tonight's street: a new daily puzzle, the same for everyone, with a spoiler-free result to share
 • A daily streak with one free skip, and an archive of past nights to catch up on
 • Workshop: paint your own street and the solver tells you, as you go, whether it can be solved, how many answers it has and how hard it is
 
 PLAY YOUR WAY
 • No timers, no lives, no par to beat. After every solve you see the shortest answer
-• A hint ladder that starts with a gentle nudge and only gives the full answer if you ask
+• A hint ladder that starts with a free nudge and only gives the full answer if you ask
 • Undo, restart, and chalk marks on the lanterns you have tapped
 • Night and Day themes, high contrast and reduced motion
 • Lit and dark lanterns differ in shape as well as colour, with screen reader labels

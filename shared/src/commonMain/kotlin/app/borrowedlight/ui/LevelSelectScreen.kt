@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -75,12 +76,16 @@ fun LevelSelectScreen(progress: Progress, onBack: () -> Unit, onPlay: (Int) -> U
             }
         }
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Space.l, vertical = Space.s)) {
+            if (progress.solved.isNotEmpty()) MarkLegend(Modifier.padding(top = Space.xs))
             Levels.all.groupBy { it.chapter }.forEach { (chapter, levels) ->
                 Text(
                     chapter.name, style = MaterialTheme.typography.titleLarge,
                     color = street.lampLit, modifier = Modifier.padding(top = Space.m).semantics { heading() },
                 )
                 Text(chapter.blurb, color = street.textDim)
+                if (levels.any { it.number in progress.solved }) {
+                    Text(chapterTally(progress, chapter), color = street.textDim, style = MaterialTheme.typography.bodySmall)
+                }
                 FlowRow(
                     Modifier.fillMaxWidth().padding(vertical = Space.m),
                     horizontalArrangement = Arrangement.spacedBy(Space.s),
@@ -91,8 +96,11 @@ fun LevelSelectScreen(progress: Progress, onBack: () -> Unit, onPlay: (Int) -> U
                         val done = l.number in progress.solved
                         val isNext = unlocked && !done && l.number == next
                         val best = progress.best(l.number)
+                        val shortest = done && progress.hasShortest(l.number)
+                        val dimmest = done && progress.hasDimmest(l.number)
                         val label = when {
-                            done -> "Street ${l.number}, ${l.title}. Solved in $best taps."
+                            done -> "Street ${l.number}, ${l.title}. Solved in $best taps." +
+                                (if (shortest) " Shortest answer." else "") + (if (dimmest) " Dimmest route." else "")
                             isNext -> "Street ${l.number}, ${l.title}. Up next."
                             unlocked -> "Street ${l.number}, ${l.title}."
                             else -> "Street ${l.number}, locked."
@@ -146,6 +154,12 @@ fun LevelSelectScreen(progress: Progress, onBack: () -> Unit, onPlay: (Int) -> U
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
+                                if (done) {
+                                    Row(Modifier.padding(top = Space.xs), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                                        MarkIcon(Mark.SHORTEST, shortest, street.onLit)
+                                        if (l.hasDimmest) MarkIcon(Mark.DIMMEST, dimmest, street.onLit)
+                                    }
+                                }
                             }
                         }
                     }

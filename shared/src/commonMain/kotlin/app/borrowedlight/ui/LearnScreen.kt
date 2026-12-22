@@ -193,7 +193,7 @@ private fun Summary() {
         Rule("2", "The lantern you tap stays the same.")
         Rule("3", "Win by turning every light off.")
         Rule("4", "Tapped the wrong one? Tap it again to take it back.")
-        Rule("5", "Stuck? Press Hint. A small hint first, the whole answer last.")
+        Rule("5", "Stuck? Press Hint. The small hint is always free.")
     }
     Spacer(Modifier.height(Space.l))
     Text(

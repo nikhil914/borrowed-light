@@ -56,6 +56,8 @@ object Daily {
         shortest: Int,
         setbacks: List<Boolean>,
         hints: Int,
+        brightest: Int,
+        dimmest: Int?,
         streak: Int = 0,
         archive: Boolean = false,
     ): String {
@@ -65,6 +67,8 @@ object Daily {
             append("Borrowed Light · $date")
             if (archive) append(" (archive)")
             append("\n${spec.rows}×${spec.cols} · $taps taps (shortest $shortest) · $hintText\n$marks")
+            append("\nBrightest moment: $brightest lit")
+            if (dimmest != null) append(" (dimmest route $dimmest)")
             if (!archive && streak >= 2) append("\n🔥 $streak nights in a row")
             append("\n$STORE_LINK")
         }

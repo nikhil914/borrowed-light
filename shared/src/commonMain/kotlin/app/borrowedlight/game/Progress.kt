@@ -5,6 +5,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.borrowedlight.codes.HintCodes
 import app.borrowedlight.daily.Streak
+import app.borrowedlight.levels.Chapter
+import app.borrowedlight.levels.Keepsake
+import app.borrowedlight.levels.Keepsakes
 import app.borrowedlight.levels.Levels
 import com.russhwolf.settings.Settings
 import kotlinx.datetime.DateTimeUnit
@@ -27,6 +30,9 @@ class Progress(private val store: Store = openStore()) {
 
     /** "system", "dark" or "light". */
     var themeMode by stringPref("themeMode", "system")
+
+    /** Id of the keepsake lantern colour in use, or empty for the usual amber. */
+    var lanternId by stringPref("lantern", "")
 
     /** Extra text scale on top of the device's own: 100, 115 or 130 percent. */
     var textScalePercent by intPref("textScale", 100)
@@ -76,6 +82,14 @@ class Progress(private val store: Store = openStore()) {
 
     fun best(level: Int): Int? = store.getIntOrNull("best_$level")
 
+    fun hasShortest(level: Int): Boolean = level in solved && best(level) == Levels.all[level - 1].shortest
+
+    fun hasDimmest(level: Int): Boolean = store.getBoolean("dimmest_$level", false)
+
+    fun isAsleep(chapter: Chapter): Boolean = Levels.inChapter(chapter).all { it.number in solved }
+
+    val keepsakes: List<Keepsake> get() = Keepsakes.all.filter { isAsleep(it.chapter) }
+
     fun nextLevel(): Int = Levels.all.firstOrNull { it.number !in solved && isUnlocked(it.number) }?.number ?: 1
 
     /** Where Continue goes: the street left half-done, otherwise the next unsolved one. */
@@ -108,13 +122,18 @@ class Progress(private val store: Store = openStore()) {
         store.putString("night_$date", if (untouched) "" else "$hintTier:${taps.joinToString(",")}")
     }
 
-    fun recordSolve(level: Int, taps: Int) {
+    /** Returns the chapter this solve put to sleep, the first time its last street goes dark. */
+    fun recordSolve(level: Int, taps: Int, dimmest: Boolean = false): Chapter? {
+        val chapter = Levels.all[level - 1].chapter
+        val wasAsleep = isAsleep(chapter)
         if (level !in solved) hints += 1
         solved = solved + level
         store.putString("taps_$level", "")
         store.putString(KEY_SOLVED, solved.sorted().joinToString(","))
         val b = best(level)
         if (b == null || taps < b) store.putInt("best_$level", taps)
+        if (dimmest) store.putBoolean("dimmest_$level", true)
+        return chapter.takeIf { !wasAsleep && isAsleep(it) }
     }
 
     /** Best taps for a night's street, whether solved on the night or later from the archive. */
@@ -210,7 +229,7 @@ private class SettingsStore(private val s: Settings) : Store {
     override fun putBoolean(key: String, value: Boolean) = s.putBoolean(key, value)
 }
 
-private class MemoryStore : Store {
+internal class MemoryStore : Store {
     private val values = mutableMapOf<String, Any>()
     override fun getString(key: String, default: String) = values[key] as? String ?: default
     override fun putString(key: String, value: String) { values[key] = value }
